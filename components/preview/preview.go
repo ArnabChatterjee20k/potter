@@ -1,36 +1,36 @@
 package preview
 
 import (
+	"potter/messages"
+
 	tea "charm.land/bubbletea/v2"
 	"charm.land/glamour/v2"
 )
 
 type Model struct {
-	content string
+	rendered string
 }
 
 func InitialModel() Model {
-	return Model{content: ""}
+	return Model{}
 }
 
-func (m Model) Init() tea.Cmd {
-	return nil
-}
-
-func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
+	if k, ok := msg.(tea.KeyPressMsg); ok && k.String() == "esc" {
+		return m, messages.ExecuteCommand("EDITOR")
+	}
 	return m, nil
 }
 
-func (m Model) View() tea.View {
-	preview, err := glamour.Render(m.content, "dark")
-	if err != nil {
-		preview = err.Error()
-	}
-	v := tea.NewView(preview)
-	return v
+func (m Model) View() string {
+	return m.rendered
 }
 
-// to set from root level
-func (m *Model) SetContent(content string) {
-	m.content = content
+// Render once here (from the root's Update), not on every View.
+func (m *Model) SetContent(markdown string) {
+	out, err := glamour.Render(markdown, "dark")
+	if err != nil {
+		out = err.Error()
+	}
+	m.rendered = out
 }

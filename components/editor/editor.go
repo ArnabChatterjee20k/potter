@@ -1,6 +1,8 @@
 package editor
 
 import (
+	"potter/messages"
+
 	"charm.land/bubbles/v2/textarea"
 	tea "charm.land/bubbletea/v2"
 )
@@ -11,13 +13,12 @@ type Model struct {
 
 func InitialModel() Model {
 	ta := textarea.New()
-	ta.Placeholder = "Potter.....l."
-	ta.Focus()
-
+	ta.Placeholder = "Potter....."
 	ta.Prompt = "┃ "
-	ta.CharLimit = 280
-	ta.SetWidth(40)
+	ta.CharLimit = 0 // no limit
+	ta.SetWidth(40)  // real size is set by the root on WindowSizeMsg
 	ta.SetHeight(5)
+	ta.Focus()
 	return Model{textarea: ta}
 }
 
@@ -25,35 +26,33 @@ func (m Model) Init() tea.Cmd {
 	return textarea.Blink
 }
 
-func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	var cmds []tea.Cmd
-	var cmd tea.Cmd
-
-	switch msg := msg.(type) {
-	case tea.KeyPressMsg:
-		switch msg.String() {
-		case "esc":
-			if m.textarea.Focused() {
-				m.textarea.Blur()
-			}
-		case "ctrl+c":
-			return m, tea.Quit
-		default:
-			if !m.textarea.Focused() {
-				cmd = m.textarea.Focus()
-				cmds = append(cmds, cmd)
-			}
-		}
+func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
+	// esc leaves the editor: tell the root, don't pass it to the textarea
+	if k, ok := msg.(tea.KeyPressMsg); ok && k.String() == "esc" {
+		return m, messages.ExecuteCommand("COMMAND")
 	}
+	var cmd tea.Cmd
 	m.textarea, cmd = m.textarea.Update(msg)
-	cmds = append(cmds, cmd)
-	return m, tea.Batch(cmds...)
+	return m, cmd
 }
 
-func (m Model) View() tea.View {
-	return tea.NewView(m.textarea.View())
+func (m Model) View() string {
+	return m.textarea.View()
 }
 
 func (m Model) GetValue() string {
 	return m.textarea.Value()
+}
+
+func (m *Model) Blur() {
+	m.textarea.Blur()
+}
+
+func (m *Model) Focus() tea.Cmd {
+	return m.textarea.Focus()
+}
+
+func (m *Model) SetSize(w, h int) {
+	m.textarea.SetWidth(w)
+	m.textarea.SetHeight(h)
 }
