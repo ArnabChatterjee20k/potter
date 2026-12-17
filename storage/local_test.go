@@ -259,3 +259,48 @@ func TestListIgnoresTempFiles(t *testing.T) {
 		t.Fatalf("List(*.md) = %v, want only a.md", got)
 	}
 }
+
+func TestStat(t *testing.T) {
+	s, _ := newStore(t)
+	if _, err := s.Stat("missing.md"); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("Stat(missing) error = %v, want fs.ErrNotExist", err)
+	}
+	if err := s.Save("note.md", "12345"); err != nil {
+		t.Fatal(err)
+	}
+	info, err := s.Stat("note.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Size() != 5 {
+		t.Fatalf("size = %d, want 5", info.Size())
+	}
+}
+
+func TestRemove(t *testing.T) {
+	s, dir := newStore(t)
+	if err := s.Save("note.md", "x"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Remove("note.md"); err != nil {
+		t.Fatalf("Remove: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "note.md")); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatal("file still exists after Remove")
+	}
+	// Callers treat "already gone" as fine, so it must be detectable.
+	if err := s.Remove("note.md"); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("Remove(missing) error = %v, want fs.ErrNotExist", err)
+	}
+}
+
+func TestPath(t *testing.T) {
+	s, dir := newStore(t)
+	if got, want := s.Path("a.md"), filepath.Join(dir, "a.md"); got != want {
+		t.Fatalf("Path(rel) = %q, want %q", got, want)
+	}
+	abs := filepath.Join(t.TempDir(), "b.md")
+	if got := s.Path(abs); got != abs {
+		t.Fatalf("Path(abs) = %q, want %q", got, abs)
+	}
+}

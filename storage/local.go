@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 )
@@ -14,6 +15,21 @@ func (local *Local) path(filename string) string {
 		return filename
 	}
 	return filepath.Join(local.Dir, filename)
+}
+
+// Path returns where filename would be stored, for showing it in the UI.
+func (local *Local) Path(filename string) string {
+	return local.path(filename)
+}
+
+// Stat reports file info (used to compare a draft's age with its real file).
+func (local *Local) Stat(filename string) (fs.FileInfo, error) {
+	return os.Stat(local.path(filename))
+}
+
+// Remove deletes a file (used to drop a draft once the real file is saved).
+func (local *Local) Remove(filename string) error {
+	return os.Remove(local.path(filename))
 }
 
 func (local *Local) Load(filename string) (string, error) {
