@@ -1,8 +1,6 @@
 package commandBox
 
 import (
-	"strings"
-
 	"potter/messages"
 
 	"charm.land/bubbles/v2/textinput"
@@ -17,7 +15,7 @@ type Model struct {
 func InitialModel() Model {
 	ti := textinput.New()
 	ti.Prompt = ":"
-	ti.Placeholder = "p preview, q quit (esc to go back)"
+	ti.Placeholder = "p preview, w save, q quit (esc to go back)"
 	return Model{input: ti}
 }
 
@@ -25,12 +23,12 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 	if k, ok := msg.(tea.KeyPressMsg); ok {
 		switch k.String() {
 		case "esc":
-			return m, messages.ExecuteCommand("EDITOR")
+			return m, messages.Send(messages.FocusEditorMsg{})
 		case "enter":
-			// accept both "p" and "/p"
-			cmd := strings.TrimPrefix(strings.TrimSpace(m.input.Value()), "/")
+			// send the raw text; the root decides if it's a command or an answer
+			value := m.input.Value()
 			m.input.Reset()
-			return m, messages.ExecuteCommand(cmd)
+			return m, messages.Send(messages.SubmitMsg{Value: value})
 		}
 	}
 	var cmd tea.Cmd
@@ -46,8 +44,16 @@ func (m *Model) Blur() {
 	m.input.Blur()
 }
 
+// Focus opens the command line for a command (":").
 func (m *Model) Focus() tea.Cmd {
-	m.input.Reset()
+	return m.Ask(":", "")
+}
+
+// Ask opens the command line as a question, e.g. Ask("save as: ", "my-note.md").
+func (m *Model) Ask(prompt, value string) tea.Cmd {
+	m.input.Prompt = prompt
+	m.input.SetValue(value)
+	m.input.CursorEnd()
 	return m.input.Focus()
 }
 

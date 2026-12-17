@@ -29,7 +29,7 @@ func (m Model) Init() tea.Cmd {
 func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 	// esc leaves the editor: tell the root, don't pass it to the textarea
 	if k, ok := msg.(tea.KeyPressMsg); ok && k.String() == "esc" {
-		return m, messages.ExecuteCommand("COMMAND")
+		return m, messages.Send(messages.FocusCommandMsg{})
 	}
 	var cmd tea.Cmd
 	m.textarea, cmd = m.textarea.Update(msg)
@@ -42,6 +42,12 @@ func (m Model) View() string {
 
 func (m Model) GetValue() string {
 	return m.textarea.Value()
+}
+
+// SetValue replaces the text (when opening a note) and puts the cursor at the top.
+func (m *Model) SetValue(s string) {
+	m.textarea.SetValue(s)
+	m.textarea.MoveToBegin()
 }
 
 func (m *Model) Blur() {

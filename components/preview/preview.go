@@ -17,7 +17,7 @@ func InitialModel() Model {
 
 func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 	if k, ok := msg.(tea.KeyPressMsg); ok && k.String() == "esc" {
-		return m, messages.ExecuteCommand("EDITOR")
+		return m, messages.Send(messages.FocusEditorMsg{})
 	}
 	return m, nil
 }
