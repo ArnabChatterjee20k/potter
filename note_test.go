@@ -371,3 +371,21 @@ func TestGotoCommand(t *testing.T) {
 		t.Errorf("bad goto: status = %q, want a usage hint", got)
 	}
 }
+
+func TestCmdWorksLikeCtrl(t *testing.T) {
+	cmdK := tea.KeyPressMsg{Code: 'k', Mod: tea.ModSuper}
+	if got := shortcut(cmdK); got != "ctrl+k" {
+		t.Fatalf("shortcut(cmd+k) = %q, want ctrl+k", got)
+	}
+
+	notes, drafts := stores(t)
+	var tm tea.Model = initialModel(notes, drafts)
+	tm, _ = tm.Update(cmdK)
+	if tm.(model).mode != SEARCH {
+		t.Fatalf("cmd+k: mode = %v, want SEARCH", tm.(model).mode)
+	}
+	tm, _ = tm.Update(tea.KeyPressMsg{Code: 'p', Mod: tea.ModSuper})
+	if m := tm.(model); !m.raw {
+		t.Fatal("cmd+p didn't switch to the raw view")
+	}
+}

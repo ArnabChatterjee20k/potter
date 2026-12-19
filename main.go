@@ -92,7 +92,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// 1. Global keys and app-level messages
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
-		switch msg.String() {
+		switch shortcut(msg) {
 		case "ctrl+c":
 			return m, tea.Quit // the draft is flushed in flushOnQuit
 		case "ctrl+s":
@@ -181,6 +181,18 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.search, cmd = m.search.Update(msg)
 	}
 	return m, cmd
+}
+
+// shortcut names a key press for the app's shortcuts. On a Mac, cmd works
+// like ctrl: cmd+s saves, cmd+k searches. Terminals report cmd as "super"
+// when they support the kitty keyboard protocol (kitty, Ghostty, WezTerm,
+// iTerm2 with "CSI u" on); others keep cmd for themselves.
+func shortcut(k tea.KeyPressMsg) string {
+	s := k.String()
+	if rest, ok := strings.CutPrefix(s, "super+"); ok {
+		return "ctrl+" + rest
+	}
+	return s
 }
 
 func (m model) backToEditor() (tea.Model, tea.Cmd) {

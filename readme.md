@@ -19,6 +19,10 @@ go run . notes.md     # open (or start) a file, relative to where you run it
 | esc | open the command line |
 | ctrl+c | quit (the draft is saved first) |
 
+On a Mac, cmd works in place of ctrl (cmd+s, cmd+p, cmd+k) in terminals that
+pass it through: kitty, Ghostty, WezTerm, or iTerm2 with "Report keys using CSI u"
+turned on. Terminal.app keeps cmd for itself, so use ctrl there.
+
 ## Commands
 
 Press esc, type a command, then enter. A leading `/` also works (`/goto 12`).
@@ -117,7 +121,6 @@ go test ./...
 ## Planned
 
 - undo/redo
-- mac support with cmd instead of ctrl
 - ppt mode: `potter ppt create/read <folder>` — markdown files plus an index
   file for the slide order
 - online reading: open notes over https (streaming or whatever)
