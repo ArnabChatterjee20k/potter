@@ -16,6 +16,7 @@ import (
 	"potter/components/statusbar"
 	"potter/debuglog"
 	"potter/messages"
+	"potter/ppt"
 	"potter/storage"
 
 	tea "charm.land/bubbletea/v2"
@@ -477,6 +478,15 @@ func main() {
 		log.Fatal(err)
 	}
 	defer stopLog()
+
+	// potter ppt create|read <folder>
+	if len(os.Args) > 1 && os.Args[1] == "ppt" {
+		if err := ppt.Run(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "potter:", err)
+			os.Exit(1)
+		}
+		return
+	}
 
 	notes, drafts, err := setupDirs()
 	if err != nil {

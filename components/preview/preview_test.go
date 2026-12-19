@@ -173,3 +173,26 @@ func TestHeadingsStyledWithoutHashes(t *testing.T) {
 		}
 	}
 }
+
+func TestScrollStaysInsideContent(t *testing.T) {
+	var m Model
+	m.SetSize(40, 4)
+	var md []string
+	for i := range 20 {
+		md = append(md, fmt.Sprintf("line %d", i), "")
+	}
+	m, _ = run(t, m, m.Show("", strings.Join(md, "\n"), -1, 0))
+
+	m.Scroll(-5) // above the top: stays at the top
+	if !strings.Contains(ansi.Strip(m.View()), "line 0") {
+		t.Fatalf("not at the top:\n%s", m.View())
+	}
+	m.Scroll(1000) // past the end: last screenful
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "line 19") {
+		t.Fatalf("not at the end:\n%s", v)
+	}
+	m.ResetScroll()
+	if !strings.Contains(ansi.Strip(m.View()), "line 0") {
+		t.Fatal("ResetScroll didn't go back to the top")
+	}
+}

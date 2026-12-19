@@ -145,6 +145,29 @@ first. Type to fuzzy-filter.
 | enter | open (the current note's draft is saved first) |
 | esc or ctrl+k | back to the note |
 
+## Presentations (ppt mode)
+
+A presentation is a folder of markdown slides plus `index.txt`, which lists
+the slide files in order (lines starting with `#` are ignored).
+
+```
+potter ppt create talk     # a new folder with index.txt and two starter slides
+potter ppt read talk       # present it full-screen
+potter talk/02-agenda.md   # edit a slide like any note
+```
+
+Without an `index.txt`, every `.md` file in the folder is a slide, sorted by
+name. Slides render like the preview, so images, diagrams and code work.
+
+| Key | Does |
+|---|---|
+| → space enter l pgdn | next slide |
+| ← backspace h pgup | previous slide |
+| home / end | first / last |
+| ↑ / ↓ | scroll a slide taller than the screen |
+| r | reload (after editing slides in another window) |
+| q / esc | quit |
+
 ## Debugging
 
 A TUI owns the terminal, so debug output goes to a file instead. It's off
@@ -173,6 +196,7 @@ go test ./...
 | `components/statusbar` | note name, `[+]` for unsaved changes, messages |
 | `storage` | reading, atomic writing and listing files |
 | `importer` | PDF and Word to markdown |
+| `ppt` | presentations: slide folders and the full-screen presenter |
 | `timeline` | undo/redo history |
 | `debuglog` | the debug log file |
 | `messages` | messages components send up to the app |
@@ -180,6 +204,4 @@ go test ./...
 ## Planned
 
 - undo/redo
-- ppt mode: `potter ppt create/read <folder>` — markdown files plus an index
-  file for the slide order
 - online reading: open notes over https (streaming or whatever)

@@ -118,6 +118,16 @@ func (m Model) View() string {
 	return out
 }
 
+// Scroll moves the view by delta lines (negative = up), for documents shown
+// without a cursor, like slides.
+func (m *Model) Scroll(delta int) {
+	m.offset += delta
+	m.scrollTo(-1) // clamp to the content
+}
+
+// ResetScroll goes back to the top.
+func (m *Model) ResetScroll() { m.offset = 0 }
+
 // markLine finds the line with the cursor mark, or -1.
 func (m Model) markLine() int {
 	if !m.shown.withMark {
