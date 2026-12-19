@@ -288,7 +288,9 @@ func (m model) startSearch() (tea.Model, tea.Cmd) {
 	m.prompt = promptCommand
 	m.editor.Blur()
 	m.command.Blur()
-	return m, listCmd(m.notes, m.drafts)
+	// Write the current note's draft first, so an untitled note you're in the
+	// middle of shows up in the list (and the list shows its latest text's age).
+	return m, tea.Sequence(m.draftIfNeeded(), listCmd(m.notes, m.drafts))
 }
 
 func (m model) opened(msg openedMsg) (tea.Model, tea.Cmd) {
@@ -368,7 +370,7 @@ func setupDirs() (notes, drafts *storage.Local, err error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	notes = &storage.Local{Dir: filepath.Join(home, "potter")}
+	notes = &storage.Local{Dir: home}
 	drafts = &storage.Local{Dir: filepath.Join(cache, "potter", "drafts")}
 	for _, d := range []string{notes.Dir, drafts.Dir} {
 		if err := os.MkdirAll(d, 0o755); err != nil {

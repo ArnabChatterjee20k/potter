@@ -26,7 +26,7 @@ type Model struct {
 }
 
 func New() Model {
-	l := list.New(nil, list.NewDefaultDelegate(), 0, 0)
+	l := list.New(nil, newDelegate(), 0, 0)
 	l.Title = "Notes"
 	l.SetShowHelp(false)
 	l.KeyMap.Quit.SetEnabled(false) // the list quits the app on q/esc by default
@@ -40,9 +40,11 @@ func (m *Model) Start(items []Item) tea.Cmd {
 		listItems[i] = it
 	}
 	m.list.ResetFilter()
-	cmd := m.list.SetItems(listItems)
+	// Enter filter mode BEFORE setting items: in Filtering state the list only
+	// shows filtered results, and SetItems only runs a filter pass (which, with an
+	// empty filter, returns every item) when it's already filtering.
 	m.list.SetFilterState(list.Filtering)
-	return cmd
+	return m.list.SetItems(listItems)
 }
 
 func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
@@ -55,9 +57,34 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 				return m, messages.Send(messages.OpenMsg{Path: it.Path, Draft: it.Draft})
 			}
 			return m, nil
+
+		// Move through the list without leaving filter mode. (The list's own
+		// up/down only "accept" the filter while typing, so the first press
+		// wouldn't move.) Letters like j/k still go to the filter box.
+		case "up", "ctrl+up":
+			m.list.CursorUp()
+			return m, nil
+		case "down", "ctrl+down", "tab":
+			m.list.CursorDown()
+			return m, nil
+		case "shift+tab":
+			m.list.CursorUp()
+			return m, nil
+		case "pgup":
+			m.list.PrevPage()
+			return m, nil
+		case "pgdown":
+			m.list.NextPage()
+			return m, nil
+		case "ctrl+home":
+			m.list.GoToStart()
+			return m, nil
+		case "ctrl+end":
+			m.list.GoToEnd()
+			return m, nil
 		}
-		// After moving with the arrows the list leaves filter mode;
-		// typing again should go back to filtering, not trigger list shortcuts.
+		// In case something else made the list leave filter mode,
+		// typing goes back to filtering instead of triggering list shortcuts.
 		if k.Text != "" && m.list.FilterState() != list.Filtering {
 			m.list.SetFilterState(list.Filtering)
 		}
