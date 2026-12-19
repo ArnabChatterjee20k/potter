@@ -298,10 +298,14 @@ func (m model) startSave() (tea.Model, tea.Cmd) {
 	if m.note.path != "" {
 		return m, saveCmd(m.notes, m.drafts, m.note.path, m.note.draft, m.editor.GetValue(), m.note.version, true)
 	}
+	name := suggestName(m.editor.GetValue())
+	if m.note.source != "" {
+		name = importedName(m.note.source) // report.pdf → report.md
+	}
 	m.mode = COMMAND
 	m.prompt = promptSaveAs
 	m.editor.Blur()
-	return m, m.command.Ask("save as: ", suggestName(m.editor.GetValue()))
+	return m, m.command.Ask("save as: ", name)
 }
 
 func (m model) saved(msg savedMsg) (tea.Model, tea.Cmd) {
@@ -392,6 +396,8 @@ func (m model) apply(l loaded) model {
 	m.note = l.note
 	m.editor.SetValue(l.text)
 	switch {
+	case l.imported:
+		m.status.Info("imported " + filepath.Base(l.note.source) + " as markdown; ctrl+s saves it as " + importedName(l.note.source))
 	case l.recovered:
 		m.status.Info("recovered unsaved changes from the last session (ctrl+s to keep them)")
 	case l.isNew:

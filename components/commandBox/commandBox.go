@@ -60,3 +60,8 @@ func (m *Model) Ask(prompt, value string) tea.Cmd {
 func (m *Model) SetWidth(w int) {
 	m.input.SetWidth(w)
 }
+
+// Value is the text typed so far.
+func (m Model) Value() string {
+	return m.input.Value()
+}

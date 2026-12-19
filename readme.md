@@ -57,6 +57,15 @@ The rendered view follows the file's type (raw text is always one ctrl+p away):
 | code and config (`.go`, `.py`, `.yaml`, `Dockerfile`, …) | highlighted by its type |
 | anything else (`.txt`, …) | plain text |
 
+**PDF and Word (`.docx`) files are imported**: opening one makes a new note with
+its text as markdown (Word headings, lists, bold/italic and tables carry over;
+a PDF only has text, so paragraphs are guessed from the spacing). ctrl+s offers
+to save it as `<name>.md`. The original file is never changed. Scanned PDFs
+contain only images, so there's no text to import.
+
+Other binary files (images, programs, non-UTF-8 text) are refused instead of
+opened, so saving can't overwrite them with garbled text.
+
 ## Saving
 
 Notes are never lost, but nothing becomes a real file until you save it.
@@ -126,6 +135,7 @@ go test ./...
 | `components/search` | the note list with fuzzy filtering |
 | `components/statusbar` | note name, `[+]` for unsaved changes, messages |
 | `storage` | reading, atomic writing and listing files |
+| `importer` | PDF and Word to markdown |
 | `timeline` | undo/redo history |
 | `debuglog` | the debug log file |
 | `messages` | messages components send up to the app |
@@ -138,4 +148,3 @@ go test ./...
 - online reading: open notes over https (streaming or whatever)
 - displaying images
 - displaying diagrams
-- other formats: pdf, word, json, etc.

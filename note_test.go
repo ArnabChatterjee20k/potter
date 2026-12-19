@@ -1,7 +1,9 @@
 package main
 
 import (
+	"archive/zip"
 	"os"
+	"path/filepath"
 	"potter/components/preview"
 	"strings"
 	"testing"
@@ -387,5 +389,69 @@ func TestCmdWorksLikeCtrl(t *testing.T) {
 	tm, _ = tm.Update(tea.KeyPressMsg{Code: 'p', Mod: tea.ModSuper})
 	if m := tm.(model); !m.raw {
 		t.Fatal("cmd+p didn't switch to the raw view")
+	}
+}
+
+func TestOpenDocxImportsIt(t *testing.T) {
+	notes, drafts := stores(t)
+	path := filepath.Join(notes.Dir, "report.docx")
+	f, err := os.Create(path)
+	must(t, err)
+	z := zip.NewWriter(f)
+	w, _ := z.Create("word/document.xml")
+	w.Write([]byte(`<w:document xmlns:w="w"><w:body><w:p><w:r><w:t>Hello doc</w:t></w:r></w:p></w:body></w:document>`))
+	must(t, z.Close())
+	f.Close()
+	before, _ := os.ReadFile(path)
+
+	l, err := loadNote(notes, drafts, path, "")
+	must(t, err)
+	if !l.imported || l.text != "Hello doc\n" {
+		t.Fatalf("imported=%v text=%q", l.imported, l.text)
+	}
+	if l.note.path != "" || l.note.source != path {
+		t.Fatalf("an import must be a new note (path %q, source %q)", l.note.path, l.note.source)
+	}
+	if got := l.note.title(); got != "report.docx (imported)" {
+		t.Fatalf("title = %q", got)
+	}
+
+	// ctrl+s offers report.md, never the .docx itself
+	m := initialModel(notes, drafts).apply(l)
+	tm, cmd := m.startSave()
+	if tm.(model).prompt != promptSaveAs || cmd == nil {
+		t.Fatal("ctrl+s on an import should ask for a name")
+	}
+	if got := tm.(model).command.Value(); got != "report.md" {
+		t.Fatalf("suggested name = %q, want report.md", got)
+	}
+	after, _ := os.ReadFile(path)
+	if string(before) != string(after) {
+		t.Fatal("the original document was changed")
+	}
+}
+
+func TestOpenBinaryIsRefused(t *testing.T) {
+	notes, drafts := stores(t)
+	path := filepath.Join(notes.Dir, "image.png")
+	must(t, os.WriteFile(path, []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"), 0o644))
+	if _, err := loadNote(notes, drafts, path, ""); err == nil || !strings.Contains(err.Error(), "not a UTF-8 text file") {
+		t.Fatalf("err = %v, want a refusal", err)
+	}
+}
+
+func TestLooksBinary(t *testing.T) {
+	long := strings.Repeat("a", 7999) + "é" + "rest" // é straddles the 8000-byte cut
+	for text, want := range map[string]bool{
+		"plain text\n":   false,
+		"héllo ✓":        false,
+		long:             false,
+		"nul\x00inside":  true,
+		"bad \xff utf-8": true,
+		"":               false,
+	} {
+		if got := looksBinary(text); got != want {
+			t.Errorf("looksBinary(%.20q) = %v, want %v", text, got, want)
+		}
 	}
 }

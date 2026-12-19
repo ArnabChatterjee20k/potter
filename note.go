@@ -10,8 +10,10 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"potter/components/search"
+	"potter/importer"
 	"potter/storage"
 
 	tea "charm.land/bubbletea/v2"
@@ -30,6 +32,7 @@ var errExists = errors.New("file already exists")
 // what has reached the real file and the draft without comparing text.
 type note struct {
 	path    string // real file; "" until the note is first saved
+	source  string // document this note was imported from (a PDF, ...), if any
 	draft   string // draft file name inside the drafts dir
 	version int    // goes up on every edit
 	saved   int    // version last written to the real file
@@ -44,6 +47,9 @@ func (n note) dirty() bool      { return n.version > n.saved }
 func (n note) needsDraft() bool { return n.dirty() && n.version > n.drafted }
 
 func (n note) title() string {
+	if n.path == "" && n.source != "" {
+		return filepath.Base(n.source) + " (imported)"
+	}
 	if n.path == "" {
 		return "untitled"
 	}
@@ -104,6 +110,7 @@ func withExt(name string) string {
 type loaded struct {
 	note      note
 	text      string
+	imported  bool // text was converted from a document (note.source)
 	isNew     bool // the file doesn't exist yet
 	recovered bool // unsaved changes were restored from the draft
 }
@@ -120,6 +127,18 @@ func loadNote(notes, drafts *storage.Local, path, draft string) (loaded, error) 
 		return loaded{note: note{draft: draft, version: 1, drafted: 1}, text: text}, nil
 	}
 
+	// PDFs and Word files become a new note holding their text; the original
+	// is never written to.
+	if importer.Supported(path) {
+		text, err := importer.ToMarkdown(path)
+		if err != nil {
+			return loaded{}, err
+		}
+		n := newNote()
+		n.source = path
+		return loaded{note: n, text: text, imported: true}, nil
+	}
+
 	l := loaded{note: note{path: path, draft: draftNameFor(path)}}
 	fileInfo, err := notes.Stat(path)
 	switch {
@@ -130,6 +149,10 @@ func loadNote(notes, drafts *storage.Local, path, draft string) (loaded, error) 
 	default:
 		if l.text, err = notes.Load(path); err != nil {
 			return loaded{}, err
+		}
+		if looksBinary(l.text) {
+			// Editing it as text and saving would destroy the file.
+			return loaded{}, fmt.Errorf("can't open %s: not a UTF-8 text file", filepath.Base(path))
 		}
 	}
 
@@ -148,6 +171,27 @@ func loadNote(notes, drafts *storage.Local, path, draft string) (loaded, error) 
 	}
 	_ = drafts.Remove(l.note.draft) // older than the file: stale, drop it
 	return l, nil
+}
+
+// looksBinary reports whether text is a binary file (an image, a program)
+// rather than UTF-8 text: it has a NUL byte or invalid UTF-8 near the start.
+func looksBinary(text string) bool {
+	head := text
+	if len(head) > 8000 {
+		head = head[:8000]
+		// a character cut in half at the 8000-byte mark doesn't count
+		for i := 0; i < 3 && !utf8.ValidString(head); i++ {
+			head = head[:len(head)-1]
+		}
+	}
+	return strings.ContainsRune(head, 0) || !utf8.ValidString(head)
+}
+
+// importedName suggests a note name for an imported document: report.pdf
+// becomes report.md.
+func importedName(source string) string {
+	base := filepath.Base(source)
+	return strings.TrimSuffix(base, filepath.Ext(base)) + ".md"
 }
 
 // ---- messages from background work ----
