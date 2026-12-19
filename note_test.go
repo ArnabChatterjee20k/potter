@@ -2,11 +2,12 @@ package main
 
 import (
 	"archive/zip"
+	"github.com/ArnabChatterjee20k/potter/components/preview"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
-	"github.com/ArnabChatterjee20k/potter/components/preview"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -55,16 +56,24 @@ func TestWithExt(t *testing.T) {
 }
 
 func TestDraftNameFor(t *testing.T) {
-	a := draftNameFor(`C:\one\todo.md`)
-	b := draftNameFor(`C:\two\todo.md`)
+	a := draftNameFor(filepath.FromSlash("/one/todo.md"))
+	b := draftNameFor(filepath.FromSlash("/two/todo.md"))
 	if a == b {
 		t.Fatal("same file name in different folders must get different drafts")
 	}
 	if !strings.HasPrefix(a, "todo-") || !strings.HasSuffix(a, ".md") {
 		t.Fatalf("draft name %q should look like todo-<hash>.md", a)
 	}
-	if draftNameFor(`C:\One\TODO.md`) != draftNameFor(`c:\one\todo.md`) {
-		t.Fatal("draft name should ignore path case (Windows)")
+	upper, lower := draftNameFor(filepath.FromSlash("/One/TODO.md")), draftNameFor(filepath.FromSlash("/one/todo.md"))
+	switch runtime.GOOS {
+	case "windows", "darwin": // file names ignore case
+		if upper != lower {
+			t.Fatal("draft name should ignore path case here")
+		}
+	default:
+		if upper == lower {
+			t.Fatal("TODO.md and todo.md are different files here")
+		}
 	}
 	if !strings.HasPrefix(draftNameFor(""), untitledPrefix) {
 		t.Fatal("new notes should get an untitled draft")

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -66,7 +67,9 @@ func draftNameFor(path string) string {
 	if path == "" {
 		return untitledPrefix + time.Now().Format("20060102-150405") + ".md"
 	}
-	path = strings.ToLower(path) // Windows paths are case-insensitive
+	if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
+		path = strings.ToLower(path) // their file names ignore case
+	}
 	sum := sha1.Sum([]byte(path))
 	base := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 	return fmt.Sprintf("%s-%x.md", base, sum[:4])
