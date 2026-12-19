@@ -4,6 +4,7 @@
 package preview
 
 import (
+	"path/filepath"
 	"regexp"
 	"strings"
 
@@ -36,6 +37,7 @@ type request struct {
 	text     string
 	row, col int
 	width    int
+	height   int // images are scaled to fit it
 	withMark bool
 }
 
@@ -67,7 +69,7 @@ func (m *Model) SetSize(width, height int) {
 // name is the file's name or path ("" for an untitled note): .json, .csv and
 // code files are shown as such, everything else as markdown.
 func (m *Model) Show(name, text string, row, col int) tea.Cmd {
-	req := request{name: name, text: text, row: row, col: col, width: m.width, withMark: row >= 0}
+	req := request{name: name, text: text, row: row, col: col, width: m.width, height: m.height, withMark: row >= 0}
 	if req == m.want {
 		return nil
 	}
@@ -179,11 +181,59 @@ func render(req request) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	if !doc.images {
+		return renderMarkdown(r, md)
+	}
+
+	// Pictures on a line of their own are drawn by us; the markdown between
+	// them by glamour, then the pieces are stacked.
+	baseDir := ""
+	if req.name != "" {
+		baseDir = filepath.Dir(req.name)
+	}
+	maxRows := maxImageRows
+	if req.height > 0 {
+		maxRows = max(4, min(maxRows, req.height-2)) // leave room for the caption
+	}
+	var lines []string
+	for i, b := range splitImages(md) {
+		var part []string
+		if b.image != nil {
+			part = renderImage(*b.image, baseDir, wrap, maxRows)
+		} else {
+			if part, err = renderMarkdown(r, b.markdown); err != nil {
+				return nil, err
+			}
+			part = trimBlank(part)
+		}
+		if i == 0 {
+			lines = append(lines, "") // glamour's usual top margin
+		} else if len(part) > 0 {
+			lines = append(lines, "")
+		}
+		lines = append(lines, part...)
+	}
+	return lines, nil
+}
+
+func renderMarkdown(r *glamour.TermRenderer, md string) ([]string, error) {
 	out, err := r.Render(md)
 	if err != nil {
 		return nil, err
 	}
 	return strings.Split(strings.TrimRight(out, "\n"), "\n"), nil
+}
+
+// trimBlank drops empty lines (ignoring colour codes and spaces) at both ends.
+func trimBlank(lines []string) []string {
+	blank := func(l string) bool { return strings.TrimSpace(ansi.Strip(l)) == "" }
+	for len(lines) > 0 && blank(lines[0]) {
+		lines = lines[1:]
+	}
+	for len(lines) > 0 && blank(lines[len(lines)-1]) {
+		lines = lines[:len(lines)-1]
+	}
+	return lines
 }
 
 // ---- style ----

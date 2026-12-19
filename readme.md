@@ -45,6 +45,21 @@ esc again closes the command line.
 - Code blocks are syntax highlighted. Blocks without a language (` ``` ` on its
   own) get one guessed from their contents; tag them (` ```python `) to be sure.
 
+### Images
+
+An image on a line of its own is drawn in the rendered view:
+
+```markdown
+![a cat](cat.png)
+![logo](https://example.com/logo.png)
+```
+
+Paths are relative to the note's folder. PNG, JPEG, GIF, WebP and BMP work,
+from disk or http(s) (downloads are cached, and limited to 20 MB). Pictures
+are drawn with coloured `▀` blocks, two pixels per character, so they work in
+any colour terminal but look pixelated; they're scaled to fit the window.
+SVG and images in the middle of a sentence stay as text.
+
 ## Other file types
 
 The rendered view follows the file's type (raw text is always one ctrl+p away):
@@ -146,5 +161,4 @@ go test ./...
 - ppt mode: `potter ppt create/read <folder>` — markdown files plus an index
   file for the slide order
 - online reading: open notes over https (streaming or whatever)
-- displaying images
 - displaying diagrams

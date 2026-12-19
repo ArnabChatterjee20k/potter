@@ -24,6 +24,8 @@ type document struct {
 	// exact puts the cursor mark exactly at the column. Markdown nudges it
 	// past "# " and "- " so headings and lists keep rendering; code doesn't.
 	exact bool
+	// images draws ![alt](src) lines as pictures (markdown only).
+	images bool
 }
 
 // toDocument decides how to show a file from its name: markdown as itself,
@@ -33,7 +35,7 @@ func toDocument(name, text string) document {
 	ext := strings.ToLower(filepath.Ext(name))
 	switch {
 	case isMarkdown(ext):
-		return document{markdown: tagCodeFences(text), cursor: true}
+		return document{markdown: tagCodeFences(text), cursor: true, images: true}
 	case ext == ".json":
 		return jsonDocument(text)
 	case ext == ".csv":
