@@ -121,6 +121,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.startSave()
 		case "ctrl+p": // toggles between the live view and the raw text
 			return m.toggleRaw()
+		case "ctrl+v", "alt+v": // an image on the clipboard; otherwise ctrl+v pastes text
+			if m.mode == EDITOR {
+				return m, pasteImageCmd(m.baseDir(), shortcut(msg) == "ctrl+v")
+			}
 		case "ctrl+k": // toggles the search tab
 			if m.mode == SEARCH {
 				return m.backToEditor()
@@ -179,6 +183,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.saved(msg)
 	case openedMsg:
 		return m.opened(msg)
+	case pastedMsg:
+		return m.pasted(msg)
+
 	case browserMsg:
 		if msg.err != nil {
 			m.status.Info("open " + msg.url + " in your browser")
@@ -273,6 +280,9 @@ func (m model) submit(value string) (tea.Model, tea.Cmd) {
 		return m.gotoCmd(strings.TrimSpace(arg))
 	case "serve":
 		return m.serveCmd(strings.TrimSpace(arg))
+	case "paste": // an image from the clipboard
+		mm, focus := m.backToEditor()
+		return mm, tea.Batch(focus, pasteImageCmd(m.baseDir(), false))
 	case "instruction", "instructions", "help", "?":
 		return m.startHelp()
 	case "p":

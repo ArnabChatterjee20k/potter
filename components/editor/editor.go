@@ -1,6 +1,8 @@
 package editor
 
 import (
+	"strings"
+
 	"potter/messages"
 
 	"charm.land/bubbles/v2/textarea"
@@ -87,4 +89,18 @@ func (m *Model) GoTo(row, col int) (gotRow, gotCol int) {
 	}
 	ta.SetCursorColumn(max(0, col))
 	return ta.Line(), ta.Column()
+}
+
+// Insert types s at the cursor, as if it had been typed.
+func (m *Model) Insert(s string) {
+	m.textarea.InsertString(s)
+}
+
+// CurrentLine is the text of the line the cursor is on.
+func (m Model) CurrentLine() string {
+	lines := strings.Split(m.textarea.Value(), "\n")
+	if row := m.textarea.Line(); row < len(lines) {
+		return lines[row]
+	}
+	return ""
 }
