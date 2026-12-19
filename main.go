@@ -30,6 +30,7 @@ const (
 	EDITOR MODE = iota // zero value, so the app starts in the editor
 	COMMAND
 	SEARCH
+	HELP // the :instruction page
 )
 
 // What the command line is being used for right now.
@@ -43,6 +44,8 @@ const (
 type model struct {
 	editor  editor.Model
 	preview preview.Model
+	help    preview.Model // the :instruction page
+	height  int
 	command commandBox.Model
 	search  search.Model
 	status  statusbar.Model
@@ -62,6 +65,7 @@ func initialModel(notes, drafts *storage.Local) model {
 	return model{
 		editor:  editor.InitialModel(),
 		preview: preview.InitialModel(),
+		help:    preview.InitialModel(),
 		command: commandBox.InitialModel(),
 		search:  search.New(),
 		status:  statusbar.New(),
@@ -128,6 +132,11 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.editor.SetSize(msg.Width, msg.Height-1) // 1 row for the command/status line
 		m.search.SetSize(msg.Width, msg.Height-1)
 		m.preview.SetSize(msg.Width, msg.Height-1) // Update re-renders at the new width
+		m.help.SetSize(msg.Width, msg.Height-1)
+		m.height = msg.Height
+		if m.mode == HELP {
+			m.help.RenderNow("", helpText) // re-wrap to the new width
+		}
 		m.command.SetWidth(msg.Width)
 		m.status.SetWidth(msg.Width)
 		return m, nil
@@ -203,6 +212,8 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.command, cmd = m.command.Update(msg)
 	case SEARCH:
 		m.search, cmd = m.search.Update(msg)
+	case HELP:
+		return m.helpUpdate(msg)
 	}
 	return m, cmd
 }
@@ -262,6 +273,8 @@ func (m model) submit(value string) (tea.Model, tea.Cmd) {
 		return m.gotoCmd(strings.TrimSpace(arg))
 	case "serve":
 		return m.serveCmd(strings.TrimSpace(arg))
+	case "instruction", "instructions", "help", "?":
+		return m.startHelp()
 	case "p":
 		return m.toggleRaw()
 	case "w":
@@ -483,6 +496,8 @@ func (m model) View() tea.View {
 	switch {
 	case m.mode == SEARCH:
 		main = m.search.View()
+	case m.mode == HELP:
+		main = m.help.View()
 	case m.raw: // EDITOR and COMMAND
 		main = m.editor.View()
 	default:

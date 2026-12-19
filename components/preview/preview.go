@@ -118,6 +118,17 @@ func (m Model) View() string {
 	return out
 }
 
+// RenderNow renders text right away instead of in the background, for
+// fixed content like the help page. It starts at the top.
+func (m *Model) RenderNow(name, text string) {
+	req := request{name: name, text: text, width: m.width, height: m.height}
+	lines, err := render(req)
+	if err != nil {
+		lines = []string{err.Error()}
+	}
+	m.lines, m.shown, m.want, m.offset = lines, req, req, 0
+}
+
 // Scroll moves the view by delta lines (negative = up), for documents shown
 // without a cursor, like slides.
 func (m *Model) Scroll(delta int) {

@@ -33,6 +33,7 @@ Press esc, type a command, then enter. A leading `/` also works (`/goto 12`).
 | `p` | switch between rendered and raw |
 | `goto 12:5` | go to line 12, character 5 (`goto 12` = start of the line, `12:5` for short) |
 | `serve` | open the note in your browser, updating live as you type (`serve stop` ends it) |
+| `instruction` | a help page with all of this (also `help` or `?`); ↑/↓ scroll, esc closes |
 | `q` | quit |
 
 esc again closes the command line.
@@ -124,7 +125,7 @@ search as "unsaved draft".
 **Recovering**: opening a file that has a draft newer than the file loads the
 draft, and the status line says unsaved changes were recovered.
 
-### Where files go
+tell### Where files go
 
 | What | Where |
 |---|---|

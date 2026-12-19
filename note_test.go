@@ -14,6 +14,7 @@ import (
 	"potter/storage"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 )
 
 func stores(t *testing.T) (notes, drafts *storage.Local) {
@@ -498,5 +499,40 @@ func TestServeCommand(t *testing.T) {
 	}
 	if _, err := http.Get(m.server.URL); err == nil {
 		t.Fatal("server still answering after serve stop")
+	}
+}
+
+func TestInstructionPage(t *testing.T) {
+	notes, drafts := stores(t)
+	var tm tea.Model = initialModel(notes, drafts)
+	tm, _ = tm.Update(tea.WindowSizeMsg{Width: 80, Height: 12})
+
+	for _, cmd := range []string{"instruction", "/instruction", "help", "?"} {
+		mm, _ := tm.(model).submit(cmd)
+		m := mm.(model)
+		if m.mode != HELP {
+			t.Fatalf("%q: mode = %v, want HELP", cmd, m.mode)
+		}
+		screen := ansi.Strip(m.View().Content)
+		if !strings.Contains(screen, "POTTER") || !strings.Contains(screen, "ctrl+s") {
+			t.Fatalf("%q: help page not shown:\n%s", cmd, screen)
+		}
+	}
+
+	mm, _ := tm.(model).submit("instruction")
+	tm = mm
+	// scroll to the end: the last section must come into view
+	tm, _ = tm.Update(tea.KeyPressMsg{Code: tea.KeyEnd})
+	if screen := ansi.Strip(tm.View().Content); !strings.Contains(screen, "POTTER_DEBUG") {
+		t.Fatalf("end didn't scroll to the bottom:\n%s", screen)
+	}
+	// typing on the help page must not edit the note
+	tm, _ = tm.Update(tea.KeyPressMsg{Code: 'x', Text: "x"})
+	if got := tm.(model).editor.GetValue(); got != "" {
+		t.Fatalf("typed into the note from the help page: %q", got)
+	}
+	tm, _ = tm.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
+	if tm.(model).mode != EDITOR {
+		t.Fatalf("esc: mode = %v, want EDITOR", tm.(model).mode)
 	}
 }
