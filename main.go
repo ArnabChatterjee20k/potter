@@ -17,6 +17,7 @@ import (
 	"potter/debuglog"
 	"potter/messages"
 	"potter/ppt"
+	"potter/serve"
 	"potter/storage"
 
 	tea "charm.land/bubbletea/v2"
@@ -53,6 +54,8 @@ type model struct {
 	drafts  *storage.Local // autosaved drafts (cache)
 	note    note
 	retired string // draft name replaced by the last save; late writes to it are removed
+
+	server *serve.Server // the browser view (:serve), or nil
 }
 
 func initialModel(notes, drafts *storage.Local) model {
@@ -86,7 +89,21 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		cmd = tea.Batch(cmd, mm.preview.Show(mm.note.path, mm.editor.GetValue(), row, col))
 	}
+	if mm.server != nil { // the browser view follows along (no-op if unchanged)
+		mm.server.Update(mm.note.path, mm.note.title(), mm.editor.GetValue(), mm.baseDir())
+	}
 	return mm, cmd
+}
+
+// baseDir is the folder the note's relative image paths start from.
+func (m model) baseDir() string {
+	switch {
+	case m.note.path != "":
+		return filepath.Dir(m.note.path)
+	case m.note.source != "":
+		return filepath.Dir(m.note.source)
+	}
+	return m.notes.Dir
 }
 
 func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -153,6 +170,12 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.saved(msg)
 	case openedMsg:
 		return m.opened(msg)
+	case browserMsg:
+		if msg.err != nil {
+			m.status.Info("open " + msg.url + " in your browser")
+		}
+		return m, nil
+
 	case preview.RenderedMsg: // a background render finished
 		var cmd tea.Cmd
 		m.preview, cmd = m.preview.Update(msg)
@@ -237,6 +260,8 @@ func (m model) submit(value string) (tea.Model, tea.Cmd) {
 	switch name {
 	case "goto":
 		return m.gotoCmd(strings.TrimSpace(arg))
+	case "serve":
+		return m.serveCmd(strings.TrimSpace(arg))
 	case "p":
 		return m.toggleRaw()
 	case "w":
@@ -261,6 +286,48 @@ func (m model) gotoCmd(arg string) (tea.Model, tea.Cmd) {
 	row, col := m.editor.GoTo(line-1, char-1)
 	m.status.Info(fmt.Sprintf("line %d, char %d", row+1, col+1))
 	return m.backToEditor()
+}
+
+// serveCmd shows the note in the browser, live ("serve"), or stops that
+// ("serve stop").
+func (m model) serveCmd(arg string) (tea.Model, tea.Cmd) {
+	switch arg {
+	case "stop":
+		if m.server == nil {
+			m.status.Info("not serving")
+		} else {
+			m.server.Close()
+			m.server = nil
+			m.status.Info("stopped serving")
+		}
+		return m.backToEditor()
+	case "":
+	default:
+		m.status.Error("usage: serve, or serve stop")
+		return m.backToEditor()
+	}
+
+	if m.server == nil {
+		s, err := serve.Start()
+		if err != nil {
+			m.status.Error("can't serve: " + err.Error())
+			return m.backToEditor()
+		}
+		m.server = s
+		m.server.Update(m.note.path, m.note.title(), m.editor.GetValue(), m.baseDir())
+	}
+	m.status.Info("live at " + m.server.URL + " (serve stop to end)")
+	mm, focus := m.backToEditor()
+	return mm, tea.Batch(focus, openBrowserCmd(m.server.URL))
+}
+
+type browserMsg struct {
+	url string
+	err error
+}
+
+func openBrowserCmd(url string) tea.Cmd {
+	return func() tea.Msg { return browserMsg{url, serve.OpenBrowser(url)} }
 }
 
 // parseGoto reads "12", "12:5" or "12,5". The char defaults to 1.
@@ -508,7 +575,11 @@ func main() {
 	}
 
 	p := tea.NewProgram(m, tea.WithFilter(flushOnQuit))
-	if _, err := p.Run(); err != nil {
+	final, err := p.Run()
+	if fm, ok := final.(model); ok && fm.server != nil {
+		fm.server.Close()
+	}
+	if err != nil {
 		log.Fatal(err)
 	}
 	if quitFlushErr != nil {

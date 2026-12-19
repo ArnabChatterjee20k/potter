@@ -15,7 +15,7 @@ type Model struct {
 func InitialModel() Model {
 	ti := textinput.New()
 	ti.Prompt = ":"
-	ti.Placeholder = "p raw/rendered, w save, goto 12:5, q quit (esc to go back)"
+	ti.Placeholder = "p raw/rendered, w save, goto 12:5, serve, q quit (esc to go back)"
 	return Model{input: ti}
 }
 

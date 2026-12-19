@@ -32,6 +32,7 @@ Press esc, type a command, then enter. A leading `/` also works (`/goto 12`).
 | `w` | save |
 | `p` | switch between rendered and raw |
 | `goto 12:5` | go to line 12, character 5 (`goto 12` = start of the line, `12:5` for short) |
+| `serve` | open the note in your browser, updating live as you type (`serve stop` ends it) |
 | `q` | quit |
 
 esc again closes the command line.
@@ -145,6 +146,17 @@ first. Type to fuzzy-filter.
 | enter | open (the current note's draft is saved first) |
 | esc or ctrl+k | back to the note |
 
+## Reading in the browser
+
+`:serve` opens the note as a web page and keeps it in step as you type: the
+page gets a change event (Server-Sent Events) and fetches the new version.
+It renders like the terminal view (code highlighted as blocks, CSV as tables,
+diagrams drawn), and images next to the note load too.
+
+It's only on this computer: it listens on `127.0.0.1`, answers only requests
+addressed to it, serves only images from the note's folder, and leaves out raw
+HTML and `javascript:` links. `serve stop`, or quitting potter, ends it.
+
 ## Presentations (ppt mode)
 
 A presentation is a folder of markdown slides plus `index.txt`, which lists
@@ -197,6 +209,7 @@ go test ./...
 | `storage` | reading, atomic writing and listing files |
 | `importer` | PDF and Word to markdown |
 | `ppt` | presentations: slide folders and the full-screen presenter |
+| `serve` | the live browser view |
 | `timeline` | undo/redo history |
 | `debuglog` | the debug log file |
 | `messages` | messages components send up to the app |
@@ -204,4 +217,3 @@ go test ./...
 ## Planned
 
 - undo/redo
-- online reading: open notes over https (streaming or whatever)

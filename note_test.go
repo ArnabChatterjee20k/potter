@@ -2,6 +2,8 @@ package main
 
 import (
 	"archive/zip"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"potter/components/preview"
@@ -453,5 +455,48 @@ func TestLooksBinary(t *testing.T) {
 		if got := looksBinary(text); got != want {
 			t.Errorf("looksBinary(%.20q) = %v, want %v", text, got, want)
 		}
+	}
+}
+
+func TestServeCommand(t *testing.T) {
+	notes, drafts := stores(t)
+	m := initialModel(notes, drafts)
+	m.editor.SetValue("# served")
+
+	tm, cmd := m.submit("serve")
+	m = tm.(model)
+	if m.server == nil || cmd == nil {
+		t.Fatal("serve didn't start a server")
+	}
+	defer m.server.Close()
+	if got := m.status.View("", false); !strings.Contains(got, m.server.URL) {
+		t.Fatalf("status doesn't show the address: %q", got)
+	}
+
+	resp, err := http.Get(m.server.URL + "content")
+	must(t, err)
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if !strings.Contains(string(body), "served") {
+		t.Fatalf("page doesn't show the note: %s", body)
+	}
+
+	// typing updates it (through Update, like Bubble Tea delivers keys)
+	var tmm tea.Model = m
+	tmm, _ = tmm.Update(tea.KeyPressMsg{Code: '!', Text: "!"})
+	resp, err = http.Get(m.server.URL + "content")
+	must(t, err)
+	body, _ = io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if !strings.Contains(string(body), "!# served") { // SetValue leaves the cursor at the start
+		t.Fatalf("page didn't follow the edit: %s", body)
+	}
+
+	tm, _ = tmm.(model).submit("serve stop")
+	if tm.(model).server != nil {
+		t.Fatal("serve stop left the server running")
+	}
+	if _, err := http.Get(m.server.URL); err == nil {
+		t.Fatal("server still answering after serve stop")
 	}
 }

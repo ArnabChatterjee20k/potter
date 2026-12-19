@@ -28,6 +28,17 @@ type document struct {
 	images bool
 }
 
+// AsMarkdown returns a file's text as the markdown the preview renders: code
+// files in a code block, CSV as a table, mermaid diagrams drawn. For showing
+// the same thing elsewhere, like the browser view.
+func AsMarkdown(name, text string, width int) string {
+	doc := toDocument(name, text)
+	if doc.images { // markdown
+		return renderDiagrams(doc.markdown, width)
+	}
+	return doc.markdown
+}
+
 // toDocument decides how to show a file from its name: markdown as itself,
 // JSON and CSV specially, and anything else chroma recognises as
 // highlighted code. Untitled notes (no name) are markdown.
