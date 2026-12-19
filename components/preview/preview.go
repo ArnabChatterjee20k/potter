@@ -37,7 +37,6 @@ type request struct {
 	text     string
 	row, col int
 	width    int
-	height   int    // images are scaled to fit it
 	base     string // folder or URL relative images start from
 	withMark bool
 }
@@ -76,7 +75,7 @@ func (m *Model) SetSize(width, height int) {
 // name is the file's name or path ("" for an untitled note): .json, .csv and
 // code files are shown as such, everything else as markdown.
 func (m *Model) Show(name, text string, row, col int) tea.Cmd {
-	req := request{name: name, text: text, row: row, col: col, width: m.width, height: m.height, base: m.base, withMark: row >= 0}
+	req := request{name: name, text: text, row: row, col: col, width: m.width, base: m.base, withMark: row >= 0}
 	if req == m.want {
 		return nil
 	}
@@ -128,7 +127,7 @@ func (m Model) View() string {
 // RenderNow renders text right away instead of in the background, for
 // fixed content like the help page. It starts at the top.
 func (m *Model) RenderNow(name, text string) {
-	req := request{name: name, text: text, width: m.width, height: m.height}
+	req := request{name: name, text: text, width: m.width, base: m.base}
 	lines, err := render(req)
 	if err != nil {
 		lines = []string{err.Error()}
@@ -216,21 +215,17 @@ func render(req request) ([]string, error) {
 		return renderMarkdown(r, md)
 	}
 
-	// Pictures on a line of their own are drawn by us; the markdown between
-	// them by glamour, then the pieces are stacked.
+	// Images on a line of their own become cards (see images.go); the
+	// markdown between them is rendered by glamour, then they're stacked.
 	baseDir := req.base
 	if baseDir == "" && req.name != "" {
 		baseDir = filepath.Dir(req.name)
-	}
-	maxRows := maxImageRows
-	if req.height > 0 {
-		maxRows = max(4, min(maxRows, req.height-2)) // leave room for the caption
 	}
 	var lines []string
 	for i, b := range splitImages(md) {
 		var part []string
 		if b.image != nil {
-			part = renderImage(*b.image, baseDir, wrap, maxRows)
+			part = renderImage(*b.image, baseDir, wrap)
 		} else {
 			if part, err = renderMarkdown(r, b.markdown); err != nil {
 				return nil, err

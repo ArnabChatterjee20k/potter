@@ -64,8 +64,8 @@ Lists the notes folder and your unsaved drafts, newest first. Type to filter.
 ## What the rendered view shows
 
 - Markdown, with code blocks highlighted (untagged ones get a guessed language).
-- ` + "`![alt](pic.png)`" + ` on its own line: the picture (PNG, JPEG, GIF, WebP,
-  BMP; a path next to the note or an http(s) URL).
+- ` + "`![alt](pic.png)`" + ` on its own line: a card with the alt text, a
+  clickable link to the picture, and its type and size (serve shows it).
 - ` + "```mermaid" + ` blocks: flowcharts, sequence and ER diagrams, drawn.
 - .json highlighted and checked, .csv/.tsv as tables, code files highlighted.
 - .pdf and .docx open as a new note with their text; ctrl+s saves it as .md.

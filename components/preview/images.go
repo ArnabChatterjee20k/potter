@@ -1,43 +1,41 @@
 package preview
 
 import (
-	"bytes"
 	"fmt"
 	"image"
-	"image/color"
-	_ "image/gif" // register decoders for image.Decode
+	_ "image/gif" // register formats for image.DecodeConfig
 	_ "image/jpeg"
 	_ "image/png"
-	"io"
-	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
-	"sync"
-	"time"
 
 	"charm.land/lipgloss/v2"
 	_ "golang.org/x/image/bmp"
-	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
 )
 
-// Images are drawn with "▀": each character cell shows two pixels, the top
-// one in its text colour and the bottom one in its background colour. That
-// works in any terminal with colour, unlike the sixel/kitty image protocols,
-// which also don't fit Bubble Tea's cell-based screen.
+// A line holding only an image is shown as a card: its alt text, where the
+// picture is (a clickable link in terminals that support links), and for a
+// local file its type, size in pixels and file size. Pictures themselves
+// aren't drawn: a terminal can only approximate them with coloured blocks.
+// :serve shows them properly in the browser.
 
 // imageLine matches a line holding only an image: ![alt](src "title").
 var imageLine = regexp.MustCompile(`^\s*!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)\s*$`)
 
-const (
-	imageIndent  = "  " // matches glamour's page margin
-	maxImageRows = 40   // even on a tall window, a picture shouldn't push everything away
-	maxImageSize = 20 << 20
-	fetchTimeout = 10 * time.Second
-	retryFailed  = 30 * time.Second // don't refetch a broken URL on every keystroke
+const imageIndent = "  " // matches glamour's page margin
+
+var (
+	cardBorder = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).
+			BorderForeground(lipgloss.Color("#7d56f4")).Padding(0, 1)
+	cardTitle = lipgloss.NewStyle().Bold(true)
+	cardLabel = lipgloss.NewStyle().Foreground(lipgloss.Color("#7d56f4")).Bold(true)
+	cardInfo  = lipgloss.NewStyle().Faint(true)
+	cardLink  = lipgloss.NewStyle().Foreground(lipgloss.Color("#00afff")).Underline(true)
+	cardError = lipgloss.NewStyle().Foreground(lipgloss.Color("#ff5f5f"))
 )
 
 type imageRef struct {
@@ -90,189 +88,118 @@ func splitImages(md string) []block {
 	return blocks
 }
 
-// renderImage draws ref as lines of half-blocks, at most width cells wide
-// and maxRows tall, with its alt text underneath. A picture that can't be
-// loaded becomes a one-line note saying why.
-func renderImage(ref imageRef, baseDir string, width, maxRows int) []string {
-	caption := ref.alt
-	if caption == "" {
-		caption = filepath.Base(ref.src)
+// renderImage shows ref as a card at most width columns wide.
+func renderImage(ref imageRef, baseDir string, width int) []string {
+	title := ref.alt
+	if title == "" {
+		title = displayName(ref.src)
 	}
-	faint := lipgloss.NewStyle().Faint(true)
 	mark := ""
 	if ref.mark {
 		mark = CursorMark
 	}
 
-	img, err := loadImage(ref.src, baseDir)
+	link, info, err := describe(ref.src, baseDir)
+	inner := max(10, width-len(imageIndent)*2-4) // borders and padding
+	lines := []string{
+		mark + cardLabel.Render("image") + "  " + cardTitle.Render(truncate(title, inner-7)),
+		cardLink.Hyperlink(link).Render(truncate(ref.src, inner)),
+	}
 	if err != nil {
-		return []string{imageIndent + mark + faint.Render("🖼  "+caption+" — "+err.Error())}
+		lines = append(lines, cardError.Render(truncate(err.Error(), inner)))
+	} else if info != "" {
+		lines = append(lines, cardInfo.Render(truncate(info, inner)))
 	}
-	lines := halfBlocks(img, width-len(imageIndent)*2, maxRows)
-	for i := range lines {
-		lines[i] = imageIndent + lines[i]
+
+	card := strings.Split(cardBorder.Render(strings.Join(lines, "\n")), "\n")
+	for i := range card {
+		card[i] = imageIndent + card[i]
 	}
-	return append(lines, imageIndent+mark+faint.Render(caption))
+	return card
 }
 
-// halfBlocks scales img to fit cols × rows cells (keeping its shape, never
-// enlarging it) and draws it.
-func halfBlocks(img image.Image, cols, rows int) []string {
-	b := img.Bounds()
-	if b.Dx() == 0 || b.Dy() == 0 || cols < 1 || rows < 1 {
-		return nil
-	}
-	// A cell is about twice as tall as wide, and holds 2 pixels stacked,
-	// so pixels come out square.
-	w := min(b.Dx(), cols)
-	h := b.Dy() * w / b.Dx()
-	if h > rows*2 {
-		h = rows * 2
-		w = max(1, b.Dx()*h/b.Dy())
-	}
-	h = max(2, h+h%2) // an even number of pixel rows
-
-	scaled := image.NewRGBA(image.Rect(0, 0, w, h))
-	draw.ApproxBiLinear.Scale(scaled, scaled.Bounds(), img, b, draw.Src, nil)
-
-	lines := make([]string, 0, h/2)
-	for y := 0; y < h; y += 2 {
-		var sb strings.Builder
-		var last string
-		for x := 0; x < w; x++ {
-			code, cell := cellFor(scaled.RGBAAt(x, y), scaled.RGBAAt(x, y+1))
-			if code != last { // only write colours when they change
-				sb.WriteString("\x1b[0m" + code)
-				last = code
-			}
-			sb.WriteString(cell)
-		}
-		sb.WriteString("\x1b[0m")
-		lines = append(lines, sb.String())
-	}
-	return lines
-}
-
-// cellFor picks the character and colours for a top and bottom pixel.
-// Mostly transparent pixels show the terminal's own background.
-func cellFor(top, bottom color.RGBA) (code, cell string) {
-	fg := func(c color.RGBA) string { return fmt.Sprintf("\x1b[38;2;%d;%d;%dm", c.R, c.G, c.B) }
-	bg := func(c color.RGBA) string { return fmt.Sprintf("\x1b[48;2;%d;%d;%dm", c.R, c.G, c.B) }
-	topOn, bottomOn := top.A >= 128, bottom.A >= 128
+// describe finds what the card links to and says about the picture: a local
+// file's type, pixel size and file size; for a web address, just where it
+// is (nothing is downloaded).
+func describe(src, baseDir string) (link, info string, err error) {
 	switch {
-	case topOn && bottomOn:
-		return fg(top) + bg(bottom), "▀"
-	case topOn:
-		return fg(top), "▀"
-	case bottomOn:
-		return fg(bottom), "▄"
-	}
-	return "", " "
-}
-
-// ---- loading, with a cache: rendering runs on every keystroke ----
-
-type cached struct {
-	img     image.Image
-	err     error
-	stamp   string    // file size+time, so an edited picture is reloaded
-	fetched time.Time // for URLs: when a failure may be retried
-}
-
-var (
-	cacheMu sync.Mutex
-	cache   = map[string]cached{}
-)
-
-const maxCached = 32
-
-func loadImage(src, baseDir string) (image.Image, error) {
-	if strings.HasPrefix(src, "http://") || strings.HasPrefix(src, "https://") {
-		return loadURL(src)
-	}
-	if strings.HasPrefix(baseDir, "http://") || strings.HasPrefix(baseDir, "https://") {
-		// a note opened from the web: relative to its URL
-		base, err := url.Parse(baseDir)
+	case strings.HasPrefix(src, "data:"):
+		return "", "embedded in the note", nil
+	case isWeb(src):
+		return src, "web image · " + hostOf(src), nil
+	case isWeb(baseDir): // a note opened from the web
+		base, err1 := url.Parse(baseDir)
 		ref, err2 := url.Parse(src)
-		if err != nil || err2 != nil {
-			return nil, fmt.Errorf("bad image address")
+		if err1 != nil || err2 != nil {
+			return "", "", fmt.Errorf("bad image address")
 		}
-		return loadURL(base.ResolveReference(ref).String())
+		abs := base.ResolveReference(ref).String()
+		return abs, "web image · " + hostOf(abs), nil
 	}
-	path := src
+
+	path := filepath.FromSlash(src)
 	if !filepath.IsAbs(path) {
-		path = filepath.Join(baseDir, filepath.FromSlash(path))
+		path = filepath.Join(baseDir, path)
 	}
-	info, err := os.Stat(path)
+	link = "file:///" + strings.TrimPrefix(filepath.ToSlash(path), "/")
+	st, err := os.Stat(path)
 	if err != nil {
-		return nil, fmt.Errorf("not found")
+		return link, "", fmt.Errorf("not found")
 	}
-	stamp := fmt.Sprint(info.Size(), info.ModTime().UnixNano())
-
-	if c, ok := lookup(path); ok && c.stamp == stamp {
-		return c.img, c.err
-	}
-	data, err := os.ReadFile(path)
+	f, err := os.Open(path)
 	if err != nil {
-		return nil, err
+		return link, "", err
 	}
-	img, err := decode(data)
-	store(path, cached{img: img, err: err, stamp: stamp})
-	return img, err
-}
-
-func loadURL(url string) (image.Image, error) {
-	if c, ok := lookup(url); ok && (c.err == nil || time.Since(c.fetched) < retryFailed) {
-		return c.img, c.err
-	}
-	img, err := fetch(url)
-	store(url, cached{img: img, err: err, fetched: time.Now()})
-	return img, err
-}
-
-func fetch(url string) (image.Image, error) {
-	client := http.Client{Timeout: fetchTimeout}
-	resp, err := client.Get(url)
+	defer f.Close()
+	cfg, format, err := image.DecodeConfig(f)
 	if err != nil {
-		return nil, fmt.Errorf("couldn't download")
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("download failed: %s", resp.Status)
-	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxImageSize+1))
-	if err != nil {
-		return nil, fmt.Errorf("couldn't download")
-	}
-	if len(data) > maxImageSize {
-		return nil, fmt.Errorf("too big (over %d MB)", maxImageSize>>20)
-	}
-	return decode(data)
-}
-
-func decode(data []byte) (image.Image, error) {
-	img, _, err := image.Decode(bytes.NewReader(data))
-	if err != nil {
-		if bytes.Contains(data[:min(len(data), 512)], []byte("<svg")) {
-			return nil, fmt.Errorf("SVG can't be shown")
+		if strings.EqualFold(filepath.Ext(path), ".svg") {
+			return link, "SVG · " + fileSize(st.Size()), nil
 		}
-		return nil, fmt.Errorf("not a PNG, JPEG, GIF, WebP or BMP image")
+		return link, "", fmt.Errorf("not a picture potter recognises")
 	}
-	return img, nil
+	return link, fmt.Sprintf("%s · %d×%d · %s", strings.ToUpper(format), cfg.Width, cfg.Height, fileSize(st.Size())), nil
 }
 
-func lookup(key string) (cached, bool) {
-	cacheMu.Lock()
-	defer cacheMu.Unlock()
-	c, ok := cache[key]
-	return c, ok
+func isWeb(s string) bool {
+	return strings.HasPrefix(s, "http://") || strings.HasPrefix(s, "https://")
 }
 
-func store(key string, c cached) {
-	cacheMu.Lock()
-	defer cacheMu.Unlock()
-	if len(cache) >= maxCached {
-		clear(cache) // simple: start over rather than track what's oldest
+func hostOf(s string) string {
+	if u, err := url.Parse(s); err == nil && u.Host != "" {
+		return u.Host
 	}
-	cache[key] = c
+	return s
+}
+
+// displayName is a short name for an image without alt text.
+func displayName(src string) string {
+	if isWeb(src) {
+		if u, err := url.Parse(src); err == nil && u.Path != "" && u.Path != "/" {
+			return filepath.Base(u.Path)
+		}
+		return hostOf(src)
+	}
+	return filepath.Base(filepath.FromSlash(src))
+}
+
+func fileSize(n int64) string {
+	switch {
+	case n >= 1<<20:
+		return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
+	case n >= 1<<10:
+		return fmt.Sprintf("%d KB", (n+512)>>10)
+	}
+	return fmt.Sprintf("%d bytes", n)
+}
+
+func truncate(s string, width int) string {
+	if lipgloss.Width(s) <= width {
+		return s
+	}
+	r := []rune(s)
+	for len(r) > 0 && lipgloss.Width(string(r))+1 > width {
+		r = r[:len(r)-1]
+	}
+	return string(r) + "…"
 }

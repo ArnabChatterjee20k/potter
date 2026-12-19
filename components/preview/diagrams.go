@@ -76,6 +76,9 @@ func closingFence(lines []string, from int, fence string) int {
 	return -1
 }
 
+// maxCached diagrams are kept; then the cache starts over.
+const maxCached = 32
+
 var (
 	diagramMu    sync.Mutex
 	diagramCache = map[string]diagramResult{}

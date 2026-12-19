@@ -55,7 +55,7 @@ esc again closes the command line.
 
 ### Images
 
-An image on a line of its own is drawn in the rendered view:
+An image on a line of its own is shown as a card in the rendered view:
 
 ```markdown
 ![a cat](cat.png)
@@ -69,11 +69,23 @@ ctrl+v does the same in terminals that pass it to the app, and pastes text as
 usual when there's no image. (Windows Terminal keeps ctrl+v for its own text
 paste, so use alt+v there.) On Linux this needs `wl-clipboard` or `xclip`.
 
-Paths are relative to the note's folder. PNG, JPEG, GIF, WebP and BMP work,
-from disk or http(s) (downloads are cached, and limited to 20 MB). Pictures
-are drawn with coloured `▀` blocks, two pixels per character, so they work in
-any colour terminal but look pixelated; they're scaled to fit the window.
-SVG and images in the middle of a sentence stay as text.
+```
+╭──────────────────────────╮
+│ image  a cat on the sofa │
+│ cat.png                  │
+│ PNG · 640×480 · 8 KB     │
+╰──────────────────────────╯
+```
+
+The card shows the alt text, where the picture is, and for a local file its
+type, size and file size (or "not found"). In terminals with clickable links
+(Windows Terminal, iTerm2, kitty, WezTerm …) ctrl+click the path to open the
+picture in your image viewer, or a web image in the browser. Pictures aren't
+drawn in the terminal; `:serve` shows them properly in the browser.
+
+Paths are relative to the note's folder (or, for a note opened from the web,
+its URL). Web images aren't downloaded for the card. Images in the middle of
+a sentence stay as text.
 
 ### Diagrams
 
