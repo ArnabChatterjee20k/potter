@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"potter/components/commandBox"
@@ -26,7 +27,6 @@ type MODE int
 const (
 	EDITOR MODE = iota // zero value, so the app starts in the editor
 	COMMAND
-	PREVIEW
 	SEARCH
 )
 
@@ -46,6 +46,7 @@ type model struct {
 	status  statusbar.Model
 	mode    MODE
 	prompt  prompt
+	raw     bool // show the raw text instead of the live rendered view
 
 	notes   *storage.Local // real files
 	drafts  *storage.Local // autosaved drafts (cache)
@@ -72,6 +73,22 @@ func (m model) Init() tea.Cmd {
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	tm, cmd := m.update(msg)
+	mm := tm.(model)
+	// Keep the live view in step with the editor, whatever just happened
+	// (typing, cursor moves, opening a note, a resize). Show does nothing
+	// if the text, cursor and width are unchanged.
+	if !mm.raw && (mm.mode == EDITOR || mm.mode == COMMAND) {
+		row, col := mm.editor.Cursor()
+		if mm.mode == COMMAND {
+			row = -1 // no cursor mark while typing a command
+		}
+		cmd = tea.Batch(cmd, mm.preview.Show(mm.editor.GetValue(), row, col))
+	}
+	return mm, cmd
+}
+
+func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// 1. Global keys and app-level messages
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
@@ -80,11 +97,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit // the draft is flushed in flushOnQuit
 		case "ctrl+s":
 			return m.startSave()
-		case "ctrl+p": // toggles the preview
-			if m.mode == PREVIEW {
-				return m.backToEditor()
-			}
-			return m.startPreview()
+		case "ctrl+p": // toggles between the live view and the raw text
+			return m.toggleRaw()
 		case "ctrl+k": // toggles the search tab
 			if m.mode == SEARCH {
 				return m.backToEditor()
@@ -95,8 +109,13 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.editor.SetSize(msg.Width, msg.Height-1) // 1 row for the command/status line
 		m.search.SetSize(msg.Width, msg.Height-1)
+		m.preview.SetSize(msg.Width, msg.Height-1) // Update re-renders at the new width
 		m.command.SetWidth(msg.Width)
 		m.status.SetWidth(msg.Width)
+		return m, nil
+
+	case tea.ColorProfileMsg: // what colours Bubble Tea thinks the terminal shows
+		debuglog.Printf("color profile: %s", msg.Profile)
 		return m, nil
 
 	case tea.BlurMsg: // terminal lost focus: flush the draft now
@@ -133,6 +152,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.saved(msg)
 	case openedMsg:
 		return m.opened(msg)
+	case preview.RenderedMsg: // a background render finished
+		var cmd tea.Cmd
+		m.preview, cmd = m.preview.Update(msg)
+		return m, cmd
 	case listedMsg:
 		if msg.err != nil {
 			m.status.Error("listing notes: " + msg.err.Error())
@@ -154,8 +177,6 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case COMMAND:
 		m.command, cmd = m.command.Update(msg)
-	case PREVIEW:
-		m.preview, cmd = m.preview.Update(msg)
 	case SEARCH:
 		m.search, cmd = m.search.Update(msg)
 	}
@@ -169,13 +190,16 @@ func (m model) backToEditor() (tea.Model, tea.Cmd) {
 	return m, m.editor.Focus()
 }
 
-func (m model) startPreview() (tea.Model, tea.Cmd) {
-	m.mode = PREVIEW
-	m.prompt = promptCommand
-	m.editor.Blur()
-	m.command.Blur()
-	m.preview.SetContent(m.editor.GetValue())
-	return m, nil
+// toggleRaw switches between the live rendered view and the raw text.
+// Typing works the same in both: the editor always gets the keys.
+func (m model) toggleRaw() (tea.Model, tea.Cmd) {
+	m.raw = !m.raw
+	if m.raw {
+		m.status.Info("raw text (ctrl+p for the rendered view)")
+	} else {
+		m.status.Clear()
+	}
+	return m.backToEditor()
 }
 
 // submit handles enter in the command line: a file name or a command.
@@ -191,9 +215,17 @@ func (m model) submit(value string) (tea.Model, tea.Cmd) {
 		return mm, tea.Batch(focus, save)
 	}
 
-	switch strings.TrimPrefix(value, "/") {
+	cmd := strings.TrimPrefix(value, "/")
+	name, arg, _ := strings.Cut(cmd, " ")
+	if isGotoArg(cmd) { // ":12" or ":12:5" works like goto
+		name, arg = "goto", cmd
+	}
+
+	switch name {
+	case "goto":
+		return m.gotoCmd(strings.TrimSpace(arg))
 	case "p":
-		return m.startPreview()
+		return m.toggleRaw()
 	case "w":
 		return m.startSave()
 	case "q":
@@ -204,6 +236,47 @@ func (m model) submit(value string) (tea.Model, tea.Cmd) {
 		m.status.Error("unknown command: " + value)
 		return m.backToEditor()
 	}
+}
+
+// gotoCmd handles "goto line[:char]" (1-based, like editors show them).
+func (m model) gotoCmd(arg string) (tea.Model, tea.Cmd) {
+	line, char, ok := parseGoto(arg)
+	if !ok {
+		m.status.Error("usage: goto line[:char], e.g. goto 12:5")
+		return m.backToEditor()
+	}
+	row, col := m.editor.GoTo(line-1, char-1)
+	m.status.Info(fmt.Sprintf("line %d, char %d", row+1, col+1))
+	return m.backToEditor()
+}
+
+// parseGoto reads "12", "12:5" or "12,5". The char defaults to 1.
+func parseGoto(s string) (line, char int, ok bool) {
+	if !isGotoArg(s) {
+		return 0, 0, false
+	}
+	l, c, hasChar := strings.Cut(strings.ReplaceAll(s, ",", ":"), ":")
+	line, err := strconv.Atoi(l)
+	if err != nil || line < 1 {
+		return 0, 0, false
+	}
+	char = 1
+	if hasChar {
+		char, err = strconv.Atoi(c)
+		if err != nil || char < 1 {
+			return 0, 0, false
+		}
+	}
+	return line, char, true
+}
+
+// isGotoArg: digits, optionally followed by :digits or ,digits.
+func isGotoArg(s string) bool {
+	l, c, hasChar := strings.Cut(strings.ReplaceAll(s, ",", ":"), ":")
+	digits := func(x string) bool {
+		return x != "" && strings.Trim(x, "0123456789") == ""
+	}
+	return digits(l) && (!hasChar || digits(c))
 }
 
 // ---- saving ----
@@ -321,13 +394,13 @@ func (m model) apply(l loaded) model {
 
 func (m model) View() tea.View {
 	var main string
-	switch m.mode {
-	case PREVIEW:
-		main = m.preview.View()
-	case SEARCH:
+	switch {
+	case m.mode == SEARCH:
 		main = m.search.View()
-	default: // EDITOR and COMMAND both show the editor
+	case m.raw: // EDITOR and COMMAND
 		main = m.editor.View()
+	default:
+		main = m.preview.View()
 	}
 
 	bottom := m.status.View(m.note.title(), m.note.dirty())

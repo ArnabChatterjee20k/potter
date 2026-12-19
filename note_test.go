@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"potter/components/preview"
 	"strings"
 	"testing"
 	"time"
@@ -251,18 +252,122 @@ func TestCtrlPToggles(t *testing.T) {
 	notes, drafts := stores(t)
 	var tm tea.Model = initialModel(notes, drafts)
 	ctrlP := tea.KeyPressMsg{Code: 'p', Mod: tea.ModCtrl}
+	typeX := tea.KeyPressMsg{Code: 'x', Text: "x"}
 
-	tm, _ = tm.Update(tea.KeyPressMsg{Code: 'x', Text: "x"})
+	tm, _ = tm.Update(typeX)
 	tm, _ = tm.Update(ctrlP)
-	if tm.(model).mode != PREVIEW {
-		t.Fatalf("first ctrl+p: mode = %v, want PREVIEW", tm.(model).mode)
+	if m := tm.(model); !m.raw || m.mode != EDITOR {
+		t.Fatalf("first ctrl+p: raw=%v mode=%v, want raw view in EDITOR", m.raw, m.mode)
 	}
+	tm, _ = tm.Update(typeX) // typing still works in the raw view
 	tm, _ = tm.Update(ctrlP)
 	m := tm.(model)
-	if m.mode != EDITOR {
-		t.Fatalf("second ctrl+p: mode = %v, want EDITOR", m.mode)
+	if m.raw || m.mode != EDITOR {
+		t.Fatalf("second ctrl+p: raw=%v mode=%v, want the rendered view", m.raw, m.mode)
 	}
-	if m.editor.GetValue() != "x" {
-		t.Fatalf("ctrl+p changed the text: %q", m.editor.GetValue())
+	if m.editor.GetValue() != "xx" {
+		t.Fatalf("text = %q, want %q", m.editor.GetValue(), "xx")
+	}
+}
+
+// Typing in the rendered view must ask for a render of the new text.
+func TestTypingRendersLive(t *testing.T) {
+	notes, drafts := stores(t)
+	var tm tea.Model = initialModel(notes, drafts)
+	var cmd tea.Cmd
+	tm, cmd = tm.Update(tea.WindowSizeMsg{Width: 60, Height: 10})
+	tm = feed(tm, cmd)
+
+	for _, r := range "## Hi" {
+		tm, cmd = tm.Update(tea.KeyPressMsg{Code: r, Text: string(r)})
+		tm = feed(tm, cmd)
+	}
+	m := tm.(model)
+	if got := m.preview.Plain(); !strings.Contains(got, "Hi"+preview.CursorMark) {
+		t.Fatalf("live view doesn't show the typed text:\n%s", got)
+	}
+}
+
+// feed runs cmd and delivers any preview render it produced, like Bubble Tea
+// would. Timers (blink, autosave) don't finish in time and are skipped.
+func feed(tm tea.Model, cmd tea.Cmd) tea.Model {
+	if cmd == nil {
+		return tm
+	}
+	done := make(chan tea.Msg, 1)
+	go func() { done <- cmd() }()
+	var msg tea.Msg
+	select {
+	case msg = <-done:
+	case <-time.After(200 * time.Millisecond):
+		return tm
+	}
+	switch msg := msg.(type) {
+	case tea.BatchMsg:
+		for _, c := range msg {
+			tm = feed(tm, c)
+		}
+	case preview.RenderedMsg:
+		var next tea.Cmd
+		tm, next = tm.Update(msg)
+		tm = feed(tm, next)
+	}
+	return tm
+}
+
+func TestParseGoto(t *testing.T) {
+	tests := []struct {
+		in         string
+		line, char int
+		ok         bool
+	}{
+		{"12", 12, 1, true},
+		{"12:5", 12, 5, true},
+		{"12,5", 12, 5, true},
+		{"", 0, 0, false},
+		{"0", 0, 0, false},
+		{"3:0", 0, 0, false},
+		{"a:1", 0, 0, false},
+		{"3:", 0, 0, false},
+		{"-1", 0, 0, false},
+		{"1:2:3", 0, 0, false},
+	}
+	for _, tt := range tests {
+		line, char, ok := parseGoto(tt.in)
+		if line != tt.line || char != tt.char || ok != tt.ok {
+			t.Errorf("parseGoto(%q) = %d, %d, %v; want %d, %d, %v", tt.in, line, char, ok, tt.line, tt.char, tt.ok)
+		}
+	}
+}
+
+func TestGotoCommand(t *testing.T) {
+	notes, drafts := stores(t)
+	m := initialModel(notes, drafts)
+	m.editor.SetSize(20, 10) // narrow, so the long line wraps
+	m.editor.SetValue("first\n" + strings.Repeat("long ", 10) + "\nthird line\nlast")
+
+	for _, tt := range []struct {
+		cmd      string
+		row, col int
+	}{
+		{"goto 3:4", 2, 3},
+		{"/goto 2", 1, 0},
+		{"4:2", 3, 1},
+		{"goto 1,1", 0, 0},
+		{"goto 99:99", 3, 4}, // clamped to the last line's end
+	} {
+		tm, _ := m.submit(tt.cmd)
+		got := tm.(model)
+		if r, c := got.editor.Cursor(); r != tt.row || c != tt.col {
+			t.Errorf("%q: cursor at %d:%d, want %d:%d", tt.cmd, r, c, tt.row, tt.col)
+		}
+		if got.mode != EDITOR {
+			t.Errorf("%q: mode = %v, want EDITOR", tt.cmd, got.mode)
+		}
+	}
+
+	tm, _ := m.submit("goto x")
+	if got := tm.(model).status.View("", false); !strings.Contains(got, "usage") {
+		t.Errorf("bad goto: status = %q, want a usage hint", got)
 	}
 }

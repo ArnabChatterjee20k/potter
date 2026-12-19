@@ -62,3 +62,29 @@ func (m *Model) SetSize(w, h int) {
 	m.textarea.SetWidth(w)
 	m.textarea.SetHeight(h)
 }
+
+// Cursor returns the cursor's row and column (in characters), for drawing it
+// in the live preview.
+func (m Model) Cursor() (row, col int) {
+	return m.textarea.Line(), m.textarea.Column()
+}
+
+// GoTo moves the cursor to row/col (0-based; col in characters). Both are
+// clamped to the text, and it returns where the cursor actually ended up.
+func (m *Model) GoTo(row, col int) (gotRow, gotCol int) {
+	ta := &m.textarea
+	row = max(0, min(row, ta.LineCount()-1))
+
+	ta.MoveToBegin()
+	// CursorDown moves one screen row, so a long wrapped line takes several
+	// steps; it also scrolls the view to follow the cursor.
+	for ta.Line() < row {
+		line, at := ta.Line(), ta.LineInfo()
+		ta.CursorDown()
+		if ta.Line() == line && ta.LineInfo() == at {
+			break // can't move further
+		}
+	}
+	ta.SetCursorColumn(max(0, col))
+	return ta.Line(), ta.Column()
+}
