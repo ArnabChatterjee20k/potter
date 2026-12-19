@@ -1,34 +1,126 @@
-first boot -> directory saving for temp files and all(cache)
-/locaton -> current locatoin of saving of the file (locations and all to save)
-ctrl+k = search
-ctrl+s = to save with a name
+# potter
 
-mac support with cmd instead of ctrl
+A scratch pad in the terminal: write markdown, see it rendered as you type,
+and never lose a note — everything is autosaved as a draft until you give it
+a name.
 
-undo/redo support
+```
+go run .              # new untitled note
+go run . notes.md     # open (or start) a file, relative to where you run it
+```
 
-saving flow
-1. always flush the changes to the temp file
-2. ctrl + s -> rename the temp file to the actual file. swap directly
-3. if not saved -> then on close , sigterm, background no activity, save to the temp file only
-4. ctrl + s -> goes to the cmd input to enter the file name (with first sentence (100 words) max as the filename with md)
+## Keys
 
-opening files
-potter <filename> to open that file itself.
+| Key | Does |
+|---|---|
+| ctrl+s | save (asks for a name the first time) |
+| ctrl+p | switch between the rendered view and the raw text |
+| ctrl+k | open / close search |
+| esc | open the command line |
+| ctrl+c | quit (the draft is saved first) |
 
-ppt mode
-1. potter ppt create/read folder -> create markdown files and index file to know what is the order
+## Commands
 
-searching flow
-a new tab with listing of the files with fuzzy search
-with navigation to go back (esc)
+Press esc, type a command, then enter. A leading `/` also works (`/goto 12`).
 
-online reading of files
-with https or something to open that in the browser(streaming or whatever)
+| Command | Does |
+|---|---|
+| `w` | save |
+| `p` | switch between rendered and raw |
+| `goto 12:5` | go to line 12, character 5 (`goto 12` = start of the line, `12:5` for short) |
+| `q` | quit |
 
+esc again closes the command line.
 
-displaying images
+## Writing
 
-displaying diagrams
+- The note is shown **rendered while you type**. The `▍` marks where the cursor is.
+  ctrl+p shows the raw text with a normal cursor; typing works the same in both.
+- Headings are styled by level (a terminal can't change font size):
+  `#` is a coloured bar in capitals, `##` pink and underlined, `###` blue.
+- Code blocks are syntax highlighted. Blocks without a language (` ``` ` on its
+  own) get one guessed from their contents; tag them (` ```python `) to be sure.
 
-rendering pdfs, word, json, etc -> different file formats
+## Saving
+
+Notes are never lost, but nothing becomes a real file until you save it.
+
+1. **Drafts are written automatically**: 1 second after you stop typing, at
+   least every 30 seconds while you keep typing, when the terminal loses focus,
+   and when you quit.
+2. **ctrl+s** on a note that already has a file writes it straight away. On a new
+   note it asks for a name, suggesting one from the first line (up to 100
+   characters, `.md` added). It won't overwrite an existing file — pick another name.
+3. After a successful save the draft is deleted.
+4. Files are written atomically (to a temporary file, then renamed), so a crash
+   mid-save never leaves a half-written note.
+
+**Untitled notes** exist only as drafts until you save them, and show up in
+search as "unsaved draft".
+
+**Recovering**: opening a file that has a draft newer than the file loads the
+draft, and the status line says unsaved changes were recovered.
+
+### Where files go
+
+| What | Where |
+|---|---|
+| Saved notes | the folder you run potter from |
+| Drafts | your user cache folder, `potter/drafts` (on Windows `%LocalAppData%\potter\drafts`) |
+
+Both are created on first run.
+
+## Search
+
+ctrl+k lists the files in the notes folder and your untitled drafts, newest
+first. Type to fuzzy-filter.
+
+| Key | Does |
+|---|---|
+| ↑ / ↓, shift+tab / tab | previous / next |
+| PgUp / PgDn | previous / next page |
+| ctrl+home / ctrl+end | first / last |
+| enter | open (the current note's draft is saved first) |
+| esc or ctrl+k | back to the note |
+
+## Debugging
+
+A TUI owns the terminal, so debug output goes to a file instead. It's off
+unless `POTTER_DEBUG` is set:
+
+```powershell
+$env:POTTER_DEBUG = "1"; go run .     # writes debug.log here
+Get-Content debug.log -Wait           # watch it from a second terminal
+```
+
+`POTTER_DEBUG` can also be a file path. Log from code with `debuglog.Printf(...)`.
+
+## Development
+
+```
+go test ./...
+```
+
+| Package | What's in it |
+|---|---|
+| `main` (`main.go`, `note.go`) | the app: modes, keys, saving, opening, search wiring |
+| `components/editor` | the text area |
+| `components/preview` | live markdown rendering, cursor mark, code highlighting |
+| `components/commandBox` | the `:` command line |
+| `components/search` | the note list with fuzzy filtering |
+| `components/statusbar` | note name, `[+]` for unsaved changes, messages |
+| `storage` | reading, atomic writing and listing files |
+| `timeline` | undo/redo history |
+| `debuglog` | the debug log file |
+| `messages` | messages components send up to the app |
+
+## Planned
+
+- undo/redo
+- mac support with cmd instead of ctrl
+- ppt mode: `potter ppt create/read <folder>` — markdown files plus an index
+  file for the slide order
+- online reading: open notes over https (streaming or whatever)
+- displaying images
+- displaying diagrams
+- other formats: pdf, word, json, etc.
