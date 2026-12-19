@@ -28,7 +28,7 @@ func TestTagCodeFences(t *testing.T) {
 }
 
 func TestCodeIsHighlighted(t *testing.T) {
-	lines, err := render(request{markdown: "```go\nfunc main() {}\n```"})
+	lines, err := render(request{text: "```go\nfunc main() {}\n```"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +39,7 @@ func TestCodeIsHighlighted(t *testing.T) {
 }
 
 func TestWrapsToWidth(t *testing.T) {
-	lines, err := render(request{markdown: strings.Repeat("word ", 60), width: 40})
+	lines, err := render(request{text: strings.Repeat("word ", 60), width: 40})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func TestInsertCursor(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := insertCursor(tt.md, tt.row, tt.col); got != tt.want {
+			if got := insertCursor(tt.md, tt.row, tt.col, false); got != tt.want {
 				t.Fatalf("got %q, want %q", got, tt.want)
 			}
 		})
@@ -95,14 +95,14 @@ func TestShowRendersInBackground(t *testing.T) {
 	var m Model
 	m.SetSize(60, 10)
 
-	m, next := run(t, m, m.Show("## Hello", 0, 8))
+	m, next := run(t, m, m.Show("", "## Hello", 0, 8))
 	if next != nil {
 		t.Fatal("nothing changed, but another render was started")
 	}
 	if !strings.Contains(m.Plain(), "Hello"+CursorMark) {
 		t.Fatalf("missing heading or cursor:\n%s", m.Plain())
 	}
-	if m.Show("## Hello", 0, 8) != nil {
+	if m.Show("", "## Hello", 0, 8) != nil {
 		t.Fatal("same text and cursor should not render again")
 	}
 }
@@ -111,8 +111,8 @@ func TestShowWhileRenderingCatchesUp(t *testing.T) {
 	var m Model
 	m.SetSize(60, 10)
 
-	first := m.Show("a", 0, 1)
-	if m.Show("ab", 0, 2) != nil {
+	first := m.Show("", "a", 0, 1)
+	if m.Show("", "ab", 0, 2) != nil {
 		t.Fatal("started a second render while one is running")
 	}
 	// the first render finishes; the model must follow up with the latest text
@@ -131,7 +131,7 @@ func TestScrollsToCursor(t *testing.T) {
 	for i := range 40 {
 		md = append(md, fmt.Sprintf("line %d", i), "")
 	}
-	m, _ = run(t, m, m.Show(strings.Join(md, "\n"), 60, 0)) // "line 30"
+	m, _ = run(t, m, m.Show("", strings.Join(md, "\n"), 60, 0)) // "line 30"
 
 	view := ansi.Strip(m.View())
 	if !strings.Contains(view, CursorMark+"line 30") {
@@ -144,14 +144,14 @@ func TestScrollsToCursor(t *testing.T) {
 
 func TestEmptyShowsPlaceholder(t *testing.T) {
 	var m Model
-	m, _ = run(t, m, m.Show("", 0, 0))
+	m, _ = run(t, m, m.Show("", "", 0, 0))
 	if !strings.Contains(m.Plain(), "Start typing") {
 		t.Fatalf("no placeholder:\n%s", m.Plain())
 	}
 }
 
 func TestHeadingsStyledWithoutHashes(t *testing.T) {
-	lines, err := render(request{markdown: "# One\n\n## Two\n\n### Three", width: 60})
+	lines, err := render(request{text: "# One\n\n## Two\n\n### Three", width: 60})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -45,6 +45,18 @@ esc again closes the command line.
 - Code blocks are syntax highlighted. Blocks without a language (` ``` ` on its
   own) get one guessed from their contents; tag them (` ```python `) to be sure.
 
+## Other file types
+
+The rendered view follows the file's type (raw text is always one ctrl+p away):
+
+| File | Shown as |
+|---|---|
+| `.md` and untitled notes | rendered markdown |
+| `.json` | highlighted; invalid JSON gets a warning with the line:char of the problem; minified JSON is pretty-printed |
+| `.csv`, `.tsv` | a table |
+| code and config (`.go`, `.py`, `.yaml`, `Dockerfile`, …) | highlighted by its type |
+| anything else (`.txt`, …) | plain text |
+
 ## Saving
 
 Notes are never lost, but nothing becomes a real file until you save it.

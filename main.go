@@ -83,7 +83,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if mm.mode == COMMAND {
 			row = -1 // no cursor mark while typing a command
 		}
-		cmd = tea.Batch(cmd, mm.preview.Show(mm.editor.GetValue(), row, col))
+		cmd = tea.Batch(cmd, mm.preview.Show(mm.note.path, mm.editor.GetValue(), row, col))
 	}
 	return mm, cmd
 }

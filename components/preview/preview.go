@@ -32,7 +32,8 @@ type RenderedMsg struct {
 // request is everything a render depends on; if it hasn't changed, the
 // screen is already up to date.
 type request struct {
-	markdown string
+	name     string // file name: decides markdown, JSON, CSV or code
+	text     string
 	row, col int
 	width    int
 	withMark bool
@@ -59,12 +60,14 @@ func (m *Model) SetSize(width, height int) {
 	m.scrollTo(m.markLine())
 }
 
-// Show asks for markdown to be displayed with the cursor at row/col (the
+// Show asks for a file's text to be displayed with the cursor at row/col (the
 // editor's Line and Column). Pass row -1 to hide the cursor mark. It returns
 // a cmd that renders in the background, or nil if nothing changed or a render
 // is already running (that one will be followed up with the latest request).
-func (m *Model) Show(markdown string, row, col int) tea.Cmd {
-	req := request{markdown: markdown, row: row, col: col, width: m.width, withMark: row >= 0}
+// name is the file's name or path ("" for an untitled note): .json, .csv and
+// code files are shown as such, everything else as markdown.
+func (m *Model) Show(name, text string, row, col int) tea.Cmd {
+	req := request{name: name, text: text, row: row, col: col, width: m.width, withMark: row >= 0}
 	if req == m.want {
 		return nil
 	}
@@ -149,14 +152,15 @@ func renderCmd(req request) tea.Cmd {
 }
 
 func render(req request) ([]string, error) {
-	if strings.TrimSpace(req.markdown) == "" {
+	if strings.TrimSpace(req.text) == "" {
 		dim := lipgloss.NewStyle().Faint(true)
 		return []string{"", "  " + dim.Render(placeholder)}, nil
 	}
 
-	md := tagCodeFences(req.markdown)
-	if req.withMark {
-		md = insertCursor(md, req.row, req.col)
+	doc := toDocument(req.name, req.text)
+	md := doc.markdown
+	if req.withMark && doc.cursor {
+		md = insertCursor(md, req.row+doc.rowOffset, req.col, doc.exact)
 	}
 
 	wrap := 80
@@ -222,8 +226,9 @@ var style = func() gansi.StyleConfig {
 // line being a heading/list item while the cursor is at its start.
 var linePrefix = regexp.MustCompile(`^\s*(?:(?:#{1,6}|>|[-*+]|\d+[.)])(?:\s+|$)|\[[ xX]\]\s*)*`)
 
-// insertCursor puts CursorMark into markdown at row/col (in runes).
-func insertCursor(md string, row, col int) string {
+// insertCursor puts CursorMark into markdown at row/col (in runes). Unless
+// exact, it moves past leading markdown syntax (see linePrefix).
+func insertCursor(md string, row, col int, exact bool) string {
 	lines := strings.Split(md, "\n")
 	if row < 0 || row >= len(lines) {
 		return md
@@ -238,7 +243,7 @@ func insertCursor(md string, row, col int) string {
 
 	runes := []rune(line)
 	col = max(0, min(col, len(runes)))
-	if p := len([]rune(linePrefix.FindString(line))); col < p {
+	if p := len([]rune(linePrefix.FindString(line))); !exact && col < p {
 		col = p
 	}
 	lines[row] = string(runes[:col]) + CursorMark + string(runes[col:])
