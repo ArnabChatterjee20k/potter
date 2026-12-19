@@ -37,12 +37,14 @@ type request struct {
 	text     string
 	row, col int
 	width    int
-	height   int // images are scaled to fit it
+	height   int    // images are scaled to fit it
+	base     string // folder or URL relative images start from
 	withMark bool
 }
 
 type Model struct {
 	width, height int
+	base          string // see SetBase
 
 	want     request // latest thing asked for
 	shown    request // what lines currently show
@@ -55,6 +57,11 @@ type Model struct {
 func InitialModel() Model {
 	return Model{}
 }
+
+// SetBase sets where relative image paths start: a folder, or an http(s)
+// URL for a note opened from the web. Without it, the folder of the name
+// passed to Show is used.
+func (m *Model) SetBase(base string) { m.base = base }
 
 // SetSize sets the area to draw in. The next Show re-renders at the new width.
 func (m *Model) SetSize(width, height int) {
@@ -69,7 +76,7 @@ func (m *Model) SetSize(width, height int) {
 // name is the file's name or path ("" for an untitled note): .json, .csv and
 // code files are shown as such, everything else as markdown.
 func (m *Model) Show(name, text string, row, col int) tea.Cmd {
-	req := request{name: name, text: text, row: row, col: col, width: m.width, height: m.height, withMark: row >= 0}
+	req := request{name: name, text: text, row: row, col: col, width: m.width, height: m.height, base: m.base, withMark: row >= 0}
 	if req == m.want {
 		return nil
 	}
@@ -211,8 +218,8 @@ func render(req request) ([]string, error) {
 
 	// Pictures on a line of their own are drawn by us; the markdown between
 	// them by glamour, then the pieces are stacked.
-	baseDir := ""
-	if req.name != "" {
+	baseDir := req.base
+	if baseDir == "" && req.name != "" {
 		baseDir = filepath.Dir(req.name)
 	}
 	maxRows := maxImageRows

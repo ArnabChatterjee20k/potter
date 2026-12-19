@@ -47,6 +47,9 @@ func (n note) dirty() bool      { return n.version > n.saved }
 func (n note) needsDraft() bool { return n.dirty() && n.version > n.drafted }
 
 func (n note) title() string {
+	if n.path == "" && isURL(n.source) {
+		return webName(n.source) + " (from web)"
+	}
 	if n.path == "" && n.source != "" {
 		return filepath.Base(n.source) + " (imported)"
 	}
@@ -191,6 +194,14 @@ func looksBinary(text string) bool {
 // becomes report.md.
 func importedName(source string) string {
 	base := filepath.Base(source)
+	if isURL(source) {
+		// a downloaded file keeps its name (data.json stays data.json),
+		// except documents converted to markdown and names without a type
+		base = webName(source)
+		if !importer.Supported(base) && filepath.Ext(base) != "" {
+			return base
+		}
+	}
 	return strings.TrimSuffix(base, filepath.Ext(base)) + ".md"
 }
 

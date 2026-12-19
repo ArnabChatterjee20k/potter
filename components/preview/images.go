@@ -10,6 +10,7 @@ import (
 	_ "image/png"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -188,6 +189,15 @@ const maxCached = 32
 func loadImage(src, baseDir string) (image.Image, error) {
 	if strings.HasPrefix(src, "http://") || strings.HasPrefix(src, "https://") {
 		return loadURL(src)
+	}
+	if strings.HasPrefix(baseDir, "http://") || strings.HasPrefix(baseDir, "https://") {
+		// a note opened from the web: relative to its URL
+		base, err := url.Parse(baseDir)
+		ref, err2 := url.Parse(src)
+		if err != nil || err2 != nil {
+			return nil, fmt.Errorf("bad image address")
+		}
+		return loadURL(base.ResolveReference(ref).String())
 	}
 	path := src
 	if !filepath.IsAbs(path) {

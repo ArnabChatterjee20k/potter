@@ -5,8 +5,11 @@ and never lose a note — everything is autosaved as a draft until you give it
 a name.
 
 ```
-go run .              # new untitled note
-go run . notes.md     # open (or start) a file, relative to where you run it
+go run .                                   # new untitled note
+go run . notes.md                          # open (or start) a file, relative to where you run it
+go run . ~/notes/todo.md                   # ~ is your home folder
+go run . https://example.com/notes.md      # read a file from the web
+go run . https://github.com/o/r/blob/main/README.md   # GitHub links open the raw file
 ```
 
 ## Keys
@@ -33,6 +36,7 @@ Press esc, type a command, then enter. A leading `/` also works (`/goto 12`).
 | `w` | save |
 | `p` | switch between rendered and raw |
 | `goto 12:5` | go to line 12, character 5 (`goto 12` = start of the line, `12:5` for short) |
+| `open <file or URL>` | open a file (relative to where potter runs, `~` for home) or download an http(s) URL; the current note's draft is saved first |
 | `paste` | paste an image from the clipboard (see Images) |
 | `serve` | open the note in your browser, updating live as you type (`serve stop` ends it) |
 | `instruction` | a help page with all of this (also `help` or `?`); ↑/↓ scroll, esc closes |
@@ -92,6 +96,16 @@ B -->|yes| C[Done]
 
 A diagram that can't be drawn shows its source with the reason above it.
 Drawing uses [mermaid-ascii](https://github.com/AlexanderGrooff/mermaid-ascii).
+
+### Opening from the web
+
+`go run . <URL>` or `:open <URL>` downloads the file into a **new note**
+titled `<name> (from web)`; nothing is sent back to the site, and ctrl+s saves
+a copy locally under the same name (`notes.md`, `data.json`, …). Links to a
+file's page on GitHub (`github.com/…/blob/…`) and gists are turned into the
+raw file. PDFs and Word files are imported like local ones, and images written
+relative to the note load from the same site. Downloads time out after 20
+seconds and are limited to 10 MB.
 
 ## Other file types
 

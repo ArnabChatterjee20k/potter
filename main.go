@@ -91,23 +91,39 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if mm.mode == COMMAND {
 			row = -1 // no cursor mark while typing a command
 		}
-		cmd = tea.Batch(cmd, mm.preview.Show(mm.note.path, mm.editor.GetValue(), row, col))
+		mm.preview.SetBase(mm.baseDir())
+		cmd = tea.Batch(cmd, mm.preview.Show(mm.docName(), mm.editor.GetValue(), row, col))
 	}
 	if mm.server != nil { // the browser view follows along (no-op if unchanged)
-		mm.server.Update(mm.note.path, mm.note.title(), mm.editor.GetValue(), mm.baseDir())
+		mm.server.Update(mm.docName(), mm.note.title(), mm.editor.GetValue(), mm.baseDir())
 	}
 	return mm, cmd
 }
 
-// baseDir is the folder the note's relative image paths start from.
+// baseDir is the folder the note's relative image paths start from: the
+// note's folder, or for a note opened from the web, the URL's "folder".
 func (m model) baseDir() string {
 	switch {
 	case m.note.path != "":
 		return filepath.Dir(m.note.path)
+	case isURL(m.note.source):
+		return webDir(m.note.source)
 	case m.note.source != "":
 		return filepath.Dir(m.note.source)
 	}
 	return m.notes.Dir
+}
+
+// docName names the note for choosing how to show it (markdown, JSON, code):
+// its file, or the file at the end of the URL it came from.
+func (m model) docName() string {
+	switch {
+	case m.note.path != "":
+		return m.note.path
+	case isURL(m.note.source):
+		return webName(m.note.source)
+	}
+	return "" // untitled, or imported from a document: markdown
 }
 
 func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -280,6 +296,8 @@ func (m model) submit(value string) (tea.Model, tea.Cmd) {
 		return m.gotoCmd(strings.TrimSpace(arg))
 	case "serve":
 		return m.serveCmd(strings.TrimSpace(arg))
+	case "open", "o", "e", "edit":
+		return m.openCmd(strings.TrimSpace(arg))
 	case "paste": // an image from the clipboard
 		mm, focus := m.backToEditor()
 		return mm, tea.Batch(focus, pasteImageCmd(m.baseDir(), false))
@@ -309,6 +327,19 @@ func (m model) gotoCmd(arg string) (tea.Model, tea.Cmd) {
 	row, col := m.editor.GoTo(line-1, char-1)
 	m.status.Info(fmt.Sprintf("line %d, char %d", row+1, col+1))
 	return m.backToEditor()
+}
+
+// openCmd opens a file or URL, saving the current note's draft first.
+func (m model) openCmd(target string) (tea.Model, tea.Cmd) {
+	if target == "" {
+		m.status.Error("usage: open <file or http(s) URL>")
+		return m.backToEditor()
+	}
+	if isURL(target) {
+		m.status.Info("downloading " + target + " …")
+	}
+	mm, focus := m.backToEditor()
+	return mm, tea.Batch(focus, tea.Sequence(m.draftIfNeeded(), openTargetCmd(m.notes, m.drafts, target)))
 }
 
 // serveCmd shows the note in the browser, live ("serve"), or stops that
@@ -487,6 +518,8 @@ func (m model) apply(l loaded) model {
 	m.note = l.note
 	m.editor.SetValue(l.text)
 	switch {
+	case l.imported && isURL(l.note.source):
+		m.status.Info("opened from the web; ctrl+s saves a copy as " + importedName(l.note.source))
 	case l.imported:
 		m.status.Info("imported " + filepath.Base(l.note.source) + " as markdown; ctrl+s saves it as " + importedName(l.note.source))
 	case l.recovered:
@@ -586,15 +619,12 @@ func main() {
 	}
 	m := initialModel(notes, drafts)
 
-	// potter <filename> opens that file (relative to where you run it).
+	// potter <file or URL> opens it (a file relative to where you run it).
 	if len(os.Args) > 1 {
-		path, err := filepath.Abs(os.Args[1])
+		l, err := openTarget(notes, drafts, os.Args[1])
 		if err != nil {
-			log.Fatal(err)
-		}
-		l, err := loadNote(notes, drafts, path, "")
-		if err != nil {
-			log.Fatal(err)
+			fmt.Fprintln(os.Stderr, "potter:", err)
+			os.Exit(1)
 		}
 		m = m.apply(l)
 	}

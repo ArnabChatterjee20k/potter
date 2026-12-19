@@ -33,6 +33,7 @@ Press esc, type one, then enter. A leading / works too (/goto 12).
 | w | save |
 | p | switch between rendered and raw |
 | goto 12:5 | go to line 12, character 5 (goto 12, or just 12:5) |
+| open notes.md | open a file, or a URL: open https://example.com/a.md |
 | paste | paste an image from the clipboard (or alt+v) |
 | serve | open the note in your browser, updating live (serve stop ends it) |
 | instruction | this page (also help or ?) |
