@@ -1,7 +1,7 @@
 package commandBox
 
 import (
-	"potter/messages"
+	"github.com/ArnabChatterjee20k/potter/messages"
 
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"

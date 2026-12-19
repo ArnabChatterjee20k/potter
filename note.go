@@ -12,9 +12,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"potter/components/search"
-	"potter/importer"
-	"potter/storage"
+	"github.com/ArnabChatterjee20k/potter/components/search"
+	"github.com/ArnabChatterjee20k/potter/importer"
+	"github.com/ArnabChatterjee20k/potter/storage"
 
 	tea "charm.land/bubbletea/v2"
 )

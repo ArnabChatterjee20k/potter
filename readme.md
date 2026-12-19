@@ -4,13 +4,41 @@ A scratch pad in the terminal: write markdown, see it rendered as you type,
 and never lose a note — everything is autosaved as a draft until you give it
 a name.
 
+## Install
+
+With Go 1.27 or newer:
+
 ```
-go run .                                   # new untitled note
-go run . notes.md                          # open (or start) a file, relative to where you run it
-go run . ~/notes/todo.md                   # ~ is your home folder
-go run . https://example.com/notes.md      # read a file from the web
-go run . https://github.com/o/r/blob/main/README.md   # GitHub links open the raw file
+go install github.com/ArnabChatterjee20k/potter@latest
 ```
+
+That puts `potter` in Go's bin folder (`%USERPROFILE%\go\bin` on Windows,
+`~/go/bin` elsewhere); make sure it's on your PATH. While the repository is
+private, Go needs to be told so, and git needs access to it:
+
+```
+go env -w GOPRIVATE=github.com/ArnabChatterjee20k/*
+```
+
+Or download a ready-made program from the
+[releases](https://github.com/ArnabChatterjee20k/potter/releases) page
+(`gh release download -R ArnabChatterjee20k/potter` while it's private),
+unpack it and put `potter` (`potter.exe` on Windows) in a folder on your PATH.
+
+`potter --version` shows which version you have.
+
+## Use
+
+```
+potter                                     # new untitled note
+potter notes.md                            # open (or start) a file, relative to where you run it
+potter ~/notes/todo.md                     # ~ is your home folder
+potter https://example.com/notes.md        # read a file from the web
+potter https://github.com/o/r/blob/main/README.md   # GitHub links open the raw file
+```
+
+Named notes are saved in the folder you run potter from. From a checkout,
+`go run .` works in place of `potter`.
 
 ## Keys
 
@@ -227,6 +255,21 @@ Get-Content debug.log -Wait           # watch it from a second terminal
 ```
 
 `POTTER_DEBUG` can also be a file path. Log from code with `debuglog.Printf(...)`.
+
+## Releasing
+
+Push a version tag; GitHub Actions (`.github/workflows/release.yml`) tests
+potter, builds it for Windows, macOS and Linux (amd64 and arm64) and
+publishes the release with the archives and `checksums.txt`:
+
+```
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+`go run ./tools/release v0.2.0` makes the same `dist/` folder locally, to try
+a build without releasing. Every push is also tested on all three systems
+(`.github/workflows/test.yml`).
 
 ## Development
 

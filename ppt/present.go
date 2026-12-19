@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"potter/components/preview"
+	"github.com/ArnabChatterjee20k/potter/components/preview"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"

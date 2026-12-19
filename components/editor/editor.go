@@ -3,7 +3,7 @@ package editor
 import (
 	"strings"
 
-	"potter/messages"
+	"github.com/ArnabChatterjee20k/potter/messages"
 
 	"charm.land/bubbles/v2/textarea"
 	tea "charm.land/bubbletea/v2"

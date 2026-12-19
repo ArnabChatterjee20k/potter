@@ -1,7 +1,7 @@
 package search
 
 import (
-	"potter/messages"
+	"github.com/ArnabChatterjee20k/potter/messages"
 
 	"charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"

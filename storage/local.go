@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"potter/debuglog"
+	"github.com/ArnabChatterjee20k/potter/debuglog"
 )
 
 type Local struct {

@@ -22,7 +22,7 @@ import (
 	"sync"
 	"time"
 
-	"potter/components/preview"
+	"github.com/ArnabChatterjee20k/potter/components/preview"
 
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/extension"

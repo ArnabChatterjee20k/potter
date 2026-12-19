@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"potter/components/preview"
+	"github.com/ArnabChatterjee20k/potter/components/preview"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"

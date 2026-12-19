@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"potter/clipimage"
+	"github.com/ArnabChatterjee20k/potter/clipimage"
 
 	tea "charm.land/bubbletea/v2"
 )

@@ -1,4 +1,4 @@
-module potter
+module github.com/ArnabChatterjee20k/potter
 
 go 1.27.0
 

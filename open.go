@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"potter/importer"
-	"potter/storage"
+	"github.com/ArnabChatterjee20k/potter/importer"
+	"github.com/ArnabChatterjee20k/potter/storage"
 
 	tea "charm.land/bubbletea/v2"
 )

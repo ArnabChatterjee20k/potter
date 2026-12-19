@@ -6,19 +6,20 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strconv"
 	"strings"
 
-	"potter/components/commandBox"
-	"potter/components/editor"
-	"potter/components/preview"
-	"potter/components/search"
-	"potter/components/statusbar"
-	"potter/debuglog"
-	"potter/messages"
-	"potter/ppt"
-	"potter/serve"
-	"potter/storage"
+	"github.com/ArnabChatterjee20k/potter/components/commandBox"
+	"github.com/ArnabChatterjee20k/potter/components/editor"
+	"github.com/ArnabChatterjee20k/potter/components/preview"
+	"github.com/ArnabChatterjee20k/potter/components/search"
+	"github.com/ArnabChatterjee20k/potter/components/statusbar"
+	"github.com/ArnabChatterjee20k/potter/debuglog"
+	"github.com/ArnabChatterjee20k/potter/messages"
+	"github.com/ArnabChatterjee20k/potter/ppt"
+	"github.com/ArnabChatterjee20k/potter/serve"
+	"github.com/ArnabChatterjee20k/potter/storage"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -604,6 +605,11 @@ func main() {
 	}
 	defer stopLog()
 
+	if len(os.Args) == 2 && (os.Args[1] == "--version" || os.Args[1] == "-v" || os.Args[1] == "version") {
+		fmt.Println("potter", buildVersion())
+		return
+	}
+
 	// potter ppt create|read <folder>
 	if len(os.Args) > 1 && os.Args[1] == "ppt" {
 		if err := ppt.Run(os.Args[2:]); err != nil {
@@ -641,4 +647,18 @@ func main() {
 		fmt.Fprintln(os.Stderr, "potter: could not save draft on exit:", quitFlushErr)
 		os.Exit(1)
 	}
+}
+
+// version is set by release builds (-ldflags "-X main.version=v0.1.0").
+var version string
+
+// buildVersion is the release version, or the one go install recorded.
+func buildVersion() string {
+	if version != "" {
+		return version
+	}
+	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" && info.Main.Version != "(devel)" {
+		return info.Main.Version
+	}
+	return "dev"
 }

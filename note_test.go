@@ -6,12 +6,12 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"potter/components/preview"
+	"github.com/ArnabChatterjee20k/potter/components/preview"
 	"strings"
 	"testing"
 	"time"
 
-	"potter/storage"
+	"github.com/ArnabChatterjee20k/potter/storage"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
