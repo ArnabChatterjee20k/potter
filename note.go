@@ -235,7 +235,6 @@ func listCmd(notes, drafts *storage.Local) tea.Cmd {
 			mod  time.Time
 		}
 		var entries []entry
-
 		files, err := notes.List("*") // every file, not just .md
 		if err != nil {
 			return listedMsg{err: err}

@@ -13,6 +13,7 @@ import (
 	"potter/components/preview"
 	"potter/components/search"
 	"potter/components/statusbar"
+	"potter/debuglog"
 	"potter/messages"
 	"potter/storage"
 
@@ -363,7 +364,7 @@ func setupDirs() (notes, drafts *storage.Local, err error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	home, err := os.UserHomeDir()
+	home, err := os.Getwd()
 	if err != nil {
 		return nil, nil, err
 	}
@@ -378,6 +379,12 @@ func setupDirs() (notes, drafts *storage.Local, err error) {
 }
 
 func main() {
+	stopLog, err := debuglog.Start()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer stopLog()
+
 	notes, drafts, err := setupDirs()
 	if err != nil {
 		log.Fatal(err)

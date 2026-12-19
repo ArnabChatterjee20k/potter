@@ -4,6 +4,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+
+	"potter/debuglog"
 )
 
 type Local struct {
@@ -81,8 +83,9 @@ func (local *Local) Save(filename string, content string) error {
 func (local *Local) List(pattern string) ([]string, error) {
 	matches, err := filepath.Glob(local.path(pattern))
 	if err != nil {
+		debuglog.Printf("List %q: %v", local.path(pattern), err)
 		return []string{}, err
 	}
-
+	debuglog.Printf("List %q: %d matches %v", local.path(pattern), len(matches), matches)
 	return matches, nil
 }
