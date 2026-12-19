@@ -181,6 +181,9 @@ func render(req request) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	if doc.images { // markdown
+		md = renderDiagrams(md, wrap)
+	}
 	if !doc.images {
 		return renderMarkdown(r, md)
 	}

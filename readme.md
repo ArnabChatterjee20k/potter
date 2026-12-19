@@ -60,6 +60,28 @@ are drawn with coloured `▀` blocks, two pixels per character, so they work in
 any colour terminal but look pixelated; they're scaled to fit the window.
 SVG and images in the middle of a sentence stay as text.
 
+### Diagrams
+
+` ```mermaid ` blocks are drawn as box diagrams: flowcharts (`graph` /
+`flowchart`, any direction), sequence diagrams and ER diagrams.
+
+````markdown
+```mermaid
+graph LR
+A[Start] --> B{Ok?}
+B -->|yes| C[Done]
+```
+````
+
+```
+┌───────┐     ┌─────┐      ┌──────┐
+│ Start ├────►│ Ok? ├─yes─►│ Done │
+└───────┘     └─────┘      └──────┘
+```
+
+A diagram that can't be drawn shows its source with the reason above it.
+Drawing uses [mermaid-ascii](https://github.com/AlexanderGrooff/mermaid-ascii).
+
 ## Other file types
 
 The rendered view follows the file's type (raw text is always one ctrl+p away):
@@ -161,4 +183,3 @@ go test ./...
 - ppt mode: `potter ppt create/read <folder>` — markdown files plus an index
   file for the slide order
 - online reading: open notes over https (streaming or whatever)
-- displaying diagrams
