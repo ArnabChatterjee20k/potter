@@ -17,6 +17,7 @@ go run . notes.md     # open (or start) a file, relative to where you run it
 | ctrl+p | switch between the rendered view and the raw text |
 | ctrl+k | open / close search |
 | esc | open the command line |
+| alt+v | paste an image from the clipboard |
 | ctrl+c | quit (the draft is saved first) |
 
 On a Mac, cmd works in place of ctrl (cmd+s, cmd+p, cmd+k) in terminals that
@@ -32,6 +33,7 @@ Press esc, type a command, then enter. A leading `/` also works (`/goto 12`).
 | `w` | save |
 | `p` | switch between rendered and raw |
 | `goto 12:5` | go to line 12, character 5 (`goto 12` = start of the line, `12:5` for short) |
+| `paste` | paste an image from the clipboard (see Images) |
 | `serve` | open the note in your browser, updating live as you type (`serve stop` ends it) |
 | `instruction` | a help page with all of this (also `help` or `?`); ↑/↓ scroll, esc closes |
 | `q` | quit |
@@ -55,6 +57,13 @@ An image on a line of its own is drawn in the rendered view:
 ![a cat](cat.png)
 ![logo](https://example.com/logo.png)
 ```
+
+**Pasting an image**: copy a picture (or an image file in Explorer/Finder),
+then press **alt+v** or run `:paste`. It's saved as `images/paste-<time>.png`
+next to the note and `![](images/paste-….png)` is inserted at the cursor.
+ctrl+v does the same in terminals that pass it to the app, and pastes text as
+usual when there's no image. (Windows Terminal keeps ctrl+v for its own text
+paste, so use alt+v there.) On Linux this needs `wl-clipboard` or `xclip`.
 
 Paths are relative to the note's folder. PNG, JPEG, GIF, WebP and BMP work,
 from disk or http(s) (downloads are cached, and limited to 20 MB). Pictures
@@ -211,6 +220,7 @@ go test ./...
 | `importer` | PDF and Word to markdown |
 | `ppt` | presentations: slide folders and the full-screen presenter |
 | `serve` | the live browser view |
+| `clipimage` | reading an image from the system clipboard |
 | `timeline` | undo/redo history |
 | `debuglog` | the debug log file |
 | `messages` | messages components send up to the app |

@@ -18,6 +18,7 @@ autosaved as drafts until you save them with a name.
 | ctrl+p | switch between the rendered view and the raw text |
 | ctrl+k | open / close search |
 | esc | open the command line |
+| alt+v | paste an image from the clipboard (ctrl+v too, where the terminal allows) |
 | ctrl+c | quit (the draft is saved first) |
 
 On a Mac, cmd works in place of ctrl in kitty, Ghostty, WezTerm and iTerm2
@@ -32,6 +33,7 @@ Press esc, type one, then enter. A leading / works too (/goto 12).
 | w | save |
 | p | switch between rendered and raw |
 | goto 12:5 | go to line 12, character 5 (goto 12, or just 12:5) |
+| paste | paste an image from the clipboard (or alt+v) |
 | serve | open the note in your browser, updating live (serve stop ends it) |
 | instruction | this page (also help or ?) |
 | q | quit |
