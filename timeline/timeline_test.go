@@ -178,3 +178,19 @@ func TestSizeOne(t *testing.T) {
 	cantUndo(t, tl) // only room for the current text
 	cantRedo(t, tl)
 }
+
+// An add after undo, once oldest has passed a full lap: entries that are
+// still in the array must stay reachable, overwritten ones must not.
+func TestUndoAfterCutPastOneLap(t *testing.T) {
+	tl := NewTimeline(4, "a")
+	for _, s := range []string{"b", "c", "d", "e", "f", "g", "h"} {
+		tl.Add(s) // live: e f g h
+	}
+	undo(t, tl, "g")
+	undo(t, tl, "f")
+	tl.Add("x") // x replaces g's place in the timeline; e and f stay
+
+	undo(t, tl, "f")
+	undo(t, tl, "e")
+	cantUndo(t, tl)
+}
