@@ -138,6 +138,14 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.startSave()
 		case "ctrl+p": // toggles between the live view and the raw text
 			return m.toggleRaw()
+		case "ctrl+z":
+			if m.mode == EDITOR {
+				return m.undo()
+			}
+		case "ctrl+y", "ctrl+shift+z":
+			if m.mode == EDITOR {
+				return m.redo()
+			}
 		case "ctrl+v", "alt+v": // an image on the clipboard; otherwise ctrl+v pastes text
 			if m.mode == EDITOR {
 				return m, pasteImageCmd(m.baseDir(), shortcut(msg) == "ctrl+v")
@@ -200,6 +208,11 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.saved(msg)
 	case openedMsg:
 		return m.opened(msg)
+	case editor.SnapshotMsg: // a typing pause, whatever mode we're in now
+		var cmd tea.Cmd
+		m.editor, cmd = m.editor.Update(msg)
+		return m, cmd
+
 	case pastedMsg:
 		return m.pasted(msg)
 
@@ -299,6 +312,14 @@ func (m model) submit(value string) (tea.Model, tea.Cmd) {
 		return m.serveCmd(strings.TrimSpace(arg))
 	case "open", "o", "e", "edit":
 		return m.openCmd(strings.TrimSpace(arg))
+	case "undo", "u":
+		mm, focus := m.backToEditor()
+		next, cmd := mm.(model).undo()
+		return next, tea.Batch(focus, cmd)
+	case "redo":
+		mm, focus := m.backToEditor()
+		next, cmd := mm.(model).redo()
+		return next, tea.Batch(focus, cmd)
 	case "paste": // an image from the clipboard
 		mm, focus := m.backToEditor()
 		return mm, tea.Batch(focus, pasteImageCmd(m.baseDir(), false))
@@ -328,6 +349,22 @@ func (m model) gotoCmd(arg string) (tea.Model, tea.Cmd) {
 	row, col := m.editor.GoTo(line-1, char-1)
 	m.status.Info(fmt.Sprintf("line %d, char %d", row+1, col+1))
 	return m.backToEditor()
+}
+
+func (m model) undo() (tea.Model, tea.Cmd) {
+	if !m.editor.Undo() {
+		m.status.Info("nothing to undo")
+		return m, nil
+	}
+	return m, m.edited()
+}
+
+func (m model) redo() (tea.Model, tea.Cmd) {
+	if !m.editor.Redo() {
+		m.status.Info("nothing to redo")
+		return m, nil
+	}
+	return m, m.edited()
 }
 
 // openCmd opens a file or URL, saving the current note's draft first.

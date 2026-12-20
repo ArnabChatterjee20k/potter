@@ -545,3 +545,46 @@ func TestInstructionPage(t *testing.T) {
 		t.Fatalf("esc: mode = %v, want EDITOR", tm.(model).mode)
 	}
 }
+
+func TestUndoRedoKeysAndCommands(t *testing.T) {
+	notes, drafts := stores(t)
+	var tm tea.Model = initialModel(notes, drafts)
+	for _, r := range "one two" {
+		tm, _ = tm.Update(tea.KeyPressMsg{Code: r, Text: string(r)})
+	}
+
+	tm, _ = tm.Update(tea.KeyPressMsg{Code: 'z', Mod: tea.ModCtrl})
+	m := tm.(model)
+	if m.editor.GetValue() != "one " {
+		t.Fatalf("ctrl+z: %q", m.editor.GetValue())
+	}
+	if !m.note.dirty() {
+		t.Fatal("an undo is an edit: it should be autosaved")
+	}
+
+	tm, _ = tm.Update(tea.KeyPressMsg{Code: 'y', Mod: tea.ModCtrl})
+	if got := tm.(model).editor.GetValue(); got != "one two" {
+		t.Fatalf("ctrl+y: %q", got)
+	}
+	tm, _ = tm.Update(tea.KeyPressMsg{Code: 'z', Mod: tea.ModSuper}) // cmd+z on a Mac
+	if got := tm.(model).editor.GetValue(); got != "one " {
+		t.Fatalf("cmd+z: %q", got)
+	}
+	tm, _ = tm.Update(tea.KeyPressMsg{Code: 'z', Mod: tea.ModCtrl | tea.ModShift})
+	if got := tm.(model).editor.GetValue(); got != "one two" {
+		t.Fatalf("ctrl+shift+z: %q", got)
+	}
+
+	tm, _ = tm.(model).submit("undo")
+	if got := tm.(model).editor.GetValue(); got != "one " {
+		t.Fatalf(":undo: %q", got)
+	}
+	tm, _ = tm.(model).submit("redo")
+	if got := tm.(model).editor.GetValue(); got != "one two" {
+		t.Fatalf(":redo: %q", got)
+	}
+	tm, _ = tm.(model).submit("redo")
+	if got := tm.(model).status.View("", false); !strings.Contains(got, "nothing to redo") {
+		t.Fatalf("status = %q", got)
+	}
+}
