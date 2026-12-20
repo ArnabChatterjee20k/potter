@@ -47,11 +47,13 @@ Named notes are saved in the folder you run potter from. From a checkout,
 | ctrl+s | save (asks for a name the first time) |
 | ctrl+p | switch between the rendered view and the raw text |
 | ctrl+k | open / close search |
+| ctrl+z | undo |
+| ctrl+y or ctrl+shift+z | redo |
 | esc | open the command line |
 | alt+v | paste an image from the clipboard |
 | ctrl+c | quit (the draft is saved first) |
 
-On a Mac, cmd works in place of ctrl (cmd+s, cmd+p, cmd+k) in terminals that
+On a Mac, cmd works in place of ctrl (cmd+s, cmd+p, cmd+k, cmd+z) in terminals that
 pass it through: kitty, Ghostty, WezTerm, or iTerm2 with "Report keys using CSI u"
 turned on. Terminal.app keeps cmd for itself, so use ctrl there.
 
@@ -65,6 +67,7 @@ Press esc, type a command, then enter. A leading `/` also works (`/goto 12`).
 | `p` | switch between rendered and raw |
 | `goto 12:5` | go to line 12, character 5 (`goto 12` = start of the line, `12:5` for short) |
 | `open <file or URL>` | open a file (relative to where potter runs, `~` for home) or download an http(s) URL; the current note's draft is saved first |
+| `undo` (or `u`), `redo` | same as ctrl+z / ctrl+y |
 | `paste` | paste an image from the clipboard (see Images) |
 | `serve` | open the note in your browser, updating live as you type (`serve stop` ends it) |
 | `instruction` | a help page with all of this (also `help` or `?`); ↑/↓ scroll, esc closes |
@@ -146,6 +149,14 @@ file's page on GitHub (`github.com/…/blob/…`) and gists are turned into the
 raw file. PDFs and Word files are imported like local ones, and images written
 relative to the note load from the same site. Downloads time out after 20
 seconds and are limited to 10 MB.
+
+### Undo
+
+Undo goes back a word at a time: a version is kept each time you finish a
+word (type a space or enter after it), after a second's pause in typing, and
+before and after a paste or a bigger delete (ctrl+u, ctrl+w), so those undo
+in one step. Typing after an undo drops what you could have redone. The last
+200 versions are kept; opening another note starts a fresh history.
 
 ## Other file types
 
@@ -293,7 +304,3 @@ go test ./...
 | `timeline` | undo/redo history |
 | `debuglog` | the debug log file |
 | `messages` | messages components send up to the app |
-
-## Planned
-
-- undo/redo
